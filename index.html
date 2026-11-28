@@ -604,25 +604,13 @@
     <div class="dropzone-container" id="dropzoneContainer">
       <div class="dropzone" id="dropzone">
         <div class="dropzone-icon">☁️🎵</div>
-        <h2>Connexion à ton Google Drive</h2>
+        <h2>MUSIQUE NOAH</h2>
         <p>
-          Colle ton <strong>ID Client Google OAuth</strong> ci-dessous (mémorisé automatiquement dans ton navigateur), puis connecte-toi pour streamer ton dossier <strong>MUSIQUE NOAH</strong> depuis l'IUT, ton iPhone ou chez toi.
+          Connecte ton compte Google pour streamer ta bibliothèque depuis ton Drive, ou ouvre un dossier local sur ce PC.
         </p>
 
-        <div class="config-box">
-          <label for="clientIdInput">ID Client Google OAuth (ex: 123456-abc.apps.googleusercontent.com)</label>
-          <div class="config-row">
-            <input type="text" id="clientIdInput" class="config-input" placeholder="Colle ton ID Client Google ici...">
-            <button class="btn-save-cfg" id="btnSaveClientId">💾 Enregistrer</button>
-          </div>
-          <div style="margin-top:10px;">
-            <label for="folderNameInput">Nom exact du dossier sur Google Drive</label>
-            <input type="text" id="folderNameInput" class="config-input" value="MUSIQUE NOAH" style="width:100%;">
-          </div>
-        </div>
-
         <div class="dz-buttons">
-          <button class="btn-gdrive" id="btnConnectDrive" style="padding:13px 22px; font-size:0.96rem;">
+          <button class="btn-gdrive" id="btnConnectDrive" style="padding:14px 24px; font-size:0.98rem;">
             ☁️ Se connecter avec Google & Charger MUSIQUE NOAH
           </button>
           <button class="btn-folder" id="btnDzPick">
@@ -943,7 +931,7 @@ async function listAllDriveChildren(folderIds) {
 }
 
 async function scanGoogleDriveMusic() {
-  const folderName = (document.getElementById("folderNameInput").value || "MUSIQUE NOAH").trim();
+  const folderName = "MUSIQUE NOAH";
   localStorage.setItem("noah_gdrive_folder", folderName);
   setStatus(`Recherche du dossier "${folderName}" sur ton Google Drive...`);
 
@@ -997,12 +985,8 @@ async function scanGoogleDriveMusic() {
 }
 
 function startGoogleDriveAuth() {
-  const clientId = (document.getElementById("clientIdInput").value || DEFAULT_GOOGLE_CLIENT_ID).trim();
-  if (!clientId) {
-    setStatus("Colle d'abord ton ID Client Google OAuth dans le champ ci-dessus.", true);
-    document.getElementById("clientIdInput").focus();
-    return;
-  }
+  const clientId = DEFAULT_GOOGLE_CLIENT_ID;
+  if (!clientId) return;
   localStorage.setItem("noah_gdrive_client_id", clientId);
 
   if (!window.google || !google.accounts || !google.accounts.oauth2) {
@@ -1379,13 +1363,7 @@ function formatTime(sec) {
 }
 
 // Event Listeners
-document.getElementById("btnSaveClientId").onclick = () => {
-  const val = document.getElementById("clientIdInput").value.trim();
-  const fld = document.getElementById("folderNameInput").value.trim() || "MUSIQUE NOAH";
-  localStorage.setItem("noah_gdrive_client_id", val);
-  localStorage.setItem("noah_gdrive_folder", fld);
-  setStatus("Paramètres enregistrés dans ce navigateur !");
-};
+
 
 document.getElementById("btnConnectDrive").onclick = startGoogleDriveAuth;
 document.getElementById("btnSidebarDrive").onclick = startGoogleDriveAuth;
@@ -1505,10 +1483,7 @@ document.addEventListener("keydown", e => {
 
 (function initWebPlayer() {
   renderSidebarCounts();
-  const savedCid = localStorage.getItem("noah_gdrive_client_id") || DEFAULT_GOOGLE_CLIENT_ID;
-  const savedFld = localStorage.getItem("noah_gdrive_folder") || "MUSIQUE NOAH";
-  if (savedCid) document.getElementById("clientIdInput").value = savedCid;
-  document.getElementById("folderNameInput").value = savedFld;
+
 
   if (Array.isArray(LOCAL_MANIFEST) && LOCAL_MANIFEST.length > 0) {
     finalizeTrackList(LOCAL_MANIFEST.map(rel => buildLocalTrackObject(rel, true)));
