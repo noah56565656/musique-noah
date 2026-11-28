@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MUSIQUE NOAH — Lecteur Cloud & Local</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root {
+    --bg-main: #0d1015;
+    --bg-sidebar: #131720;
+    --bg-card: #191f2c;
+    --bg-hover: #222a3b;
+    --bg-player: #11151e;
+    --border: #263042;
+    --accent: #1db954;
+    --accent-hover: #1ed760;
+    --accent-blue: #3b82f6;
+    --accent-purple: #8b5cf6;
+    --accent-amber: #f59e0b;
+    --text-main: #f1f5f9;
+    --text-sub: #94a3b8;
+    --text-muted: #64748b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg-main);
+    color: var(--text-main);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .app-body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 300px;
+    min-width: 260px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: var(--text-main);
+  }
+  .brand-badge {
+    background: linear-gradient(135deg, var(--accent), #15803d);
+    color: #fff;
+    padding: 4px 9px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .btn-gdrive {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-weight: 700;
+    font-size: 0.92rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.12s, filter 0.15s;
+    box-shadow: 0 4px 14px rgba(59, 130, 246, 0.28);
+  }
+  .btn-gdrive:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+  .btn-folder {
+    background: linear-gradient(135deg, var(--accent), #16a34a);
+    color: #051b0d;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.12s, filter 0.15s;
+  }
+  .btn-folder:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+  .btn-shuffle-all {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.15s;
+  }
+  .btn-shuffle-all:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--accent); }
+  .btn-shuffle-all:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .nav-section-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    padding-left: 6px;
+  }
+
+  .nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    color: var(--text-sub);
+    transition: all 0.12s;
+  }
+  .nav-item:hover { background: var(--bg-hover); color: var(--text-main); }
+  .nav-item.active {
+    background: rgba(29, 185, 84, 0.16);
+    color: var(--accent-hover);
+    font-weight: 600;
+  }
+  .nav-count {
+    font-size: 0.75rem;
+    background: rgba(255,255,255,0.06);
+    padding: 2px 7px;
+    border-radius: 999px;
+    color: var(--text-sub);
+  }
+  .nav-item.active .nav-count {
+    background: rgba(29, 185, 84, 0.25);
+    color: #bbf7d0;
+  }
+
+  /* Main content */
+  .main-view {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: radial-gradient(circle at top right, #172033 0%, var(--bg-main) 55%);
+  }
+
+  .topbar {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: rgba(13, 16, 21, 0.75);
+    backdrop-filter: blur(8px);
+  }
+
+  .view-header h1 { font-size: 1.35rem; font-weight: 700; }
+  .view-header p { font-size: 0.82rem; color: var(--text-sub); margin-top: 2px; }
+
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .search-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text-main);
+    font-size: 0.88rem;
+    width: 230px;
+    outline: none;
+  }
+  .search-box:focus { border-color: var(--accent); }
+
+  .select-filter {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--text-main);
+    font-size: 0.85rem;
+    outline: none;
+    cursor: pointer;
+    max-width: 200px;
+  }
+
+  .btn-play-context {
+    background: var(--accent);
+    color: #04180b;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-play-context:hover { background: var(--accent-hover); }
+
+  .btn-shuffle-context {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-shuffle-context:hover { border-color: var(--accent); background: var(--bg-hover); }
+
+  /* Welcome / Cloud Connect Card */
+  .dropzone-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    overflow-y: auto;
+  }
+  .dropzone {
+    max-width: 620px;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px 28px;
+    text-align: center;
+    background: rgba(25, 31, 44, 0.78);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35);
+  }
+  .dropzone-icon { font-size: 2.8rem; margin-bottom: 10px; }
+  .dropzone h2 { font-size: 1.3rem; margin-bottom: 8px; }
+  .dropzone p { color: var(--text-sub); font-size: 0.9rem; line-height: 1.5; margin-bottom: 18px; }
+
+  .config-box {
+    background: #10151f;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 18px;
+    text-align: left;
+  }
+  .config-box label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-sub);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .config-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .config-input {
+    flex: 1;
+    min-width: 220px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text-main);
+    font-size: 0.85rem;
+    outline: none;
+  }
+  .config-input:focus { border-color: var(--accent-blue); }
+  .btn-save-cfg {
+    background: var(--bg-hover);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-weight: 600;
+    font-size: 0.84rem;
+    cursor: pointer;
+  }
+  .btn-save-cfg:hover { border-color: var(--accent-blue); }
+
+  .dz-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+  }
+  .status-msg {
+    margin-top: 12px;
+    font-size: 0.84rem;
+    color: #93c5fd;
+    min-height: 20px;
+  }
+
+  /* Track table */
+  .track-list-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 24px 24px 24px;
+  }
+
+  table.tracks {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  table.tracks thead th {
+    position: sticky;
+    top: 0;
+    background: #10141d;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-align: left;
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    z-index: 2;
+  }
+  table.tracks tbody tr {
+    border-bottom: 1px solid rgba(38, 48, 66, 0.45);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  table.tracks tbody tr:hover { background: var(--bg-hover); }
+  table.tracks tbody tr.playing { background: rgba(29, 185, 84, 0.14); }
+  table.tracks tbody tr.playing .track-title { color: var(--accent-hover); font-weight: 700; }
+  table.tracks td { padding: 10px 10px; vertical-align: middle; }
+  .col-idx { width: 42px; color: var(--text-muted); text-align: center; }
+  .track-title { font-weight: 600; color: var(--text-main); }
+  .track-sub { font-size: 0.78rem; color: var(--text-sub); margin-top: 2px; }
+
+  .tag-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    margin-right: 4px;
+    margin-bottom: 2px;
+  }
+  .pill-pl { background: rgba(29, 185, 84, 0.18); color: #86efac; }
+  .pill-st { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+  .pill-mo { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+  .pill-bonus { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+
+  /* Player bar */
+  .player-bar {
+    height: 92px;
+    background: var(--bg-player);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+    gap: 16px;
+    z-index: 10;
+  }
+
+  .now-playing {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 30%;
+    min-width: 210px;
+  }
+  .cover-box {
+    width: 58px;
+    height: 58px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .cover-box img { width: 100%; height: 100%; object-fit: cover; }
+  .np-info { overflow: hidden; }
+  .np-title {
+    font-weight: 700;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .np-artist {
+    font-size: 0.82rem;
+    color: var(--text-sub);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .np-tags {
+    font-size: 0.72rem;
+    color: var(--accent);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .player-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 44%;
+    max-width: 620px;
+    gap: 6px;
+  }
+  .ctrl-buttons { display: flex; align-items: center; gap: 16px; }
+  .ctrl-btn {
+    background: none;
+    border: none;
+    color: var(--text-sub);
+    font-size: 1.15rem;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 50%;
+    transition: all 0.12s;
+    position: relative;
+  }
+  .ctrl-btn:hover { color: var(--text-main); background: rgba(255,255,255,0.06); }
+  .ctrl-btn.active { color: var(--accent-hover); }
+  .ctrl-btn.active::after {
+    content: "";
+    position: absolute;
+    bottom: 1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--accent-hover);
+  }
+  .ctrl-btn-play {
+    background: var(--text-main);
+    color: #090d14;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s;
+  }
+  .ctrl-btn-play:hover { transform: scale(1.06); background: #fff; }
+
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+  .seek-bar { flex: 1; height: 5px; }
+
+  .player-extra {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    width: 26%;
+    min-width: 160px;
+  }
+  .vol-bar { width: 95px; height: 5px; }
+
+  .queue-badge {
+    font-size: 0.78rem;
+    color: var(--text-sub);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 8px;
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a3447; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3b4963; }
+
+  @media (max-width: 820px) {
+    .sidebar { width: 210px; min-width: 185px; padding: 12px; }
+    .player-extra { display: none; }
+    .now-playing { width: 42%; }
+    .player-controls { width: 58%; }
+  }
+</style>
+</head>
+<body>
+
+<input type="file" id="folderInput" webkitdirectory directory multiple accept="audio/*" style="display:none">
+
+<div class="app-body">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-badge">CLOUD</span>
+      <span>MUSIQUE NOAH</span>
+    </div>
+
+    <button class="btn-gdrive" id="btnSidebarDrive">
+      ☁️ Google Drive (MUSIQUE NOAH)
+    </button>
+
+    <button class="btn-folder" id="btnSelectFolder">
+      📂 Dossier local (PC)
+    </button>
+
+    <button class="btn-shuffle-all" id="btnGlobalShuffle" disabled>
+      🎲 Lecture aléatoire totale
+    </button>
+
+    <div>
+      <div class="nav-section-title">🎧 Playlists Spotify</div>
+      <div class="nav-list" id="navPlaylists"></div>
+    </div>
+
+    <div>
+      <div class="nav-section-title">🎸 Styles Musicaux</div>
+      <div class="nav-list" id="navStyles"></div>
+    </div>
+
+    <div>
+      <div class="nav-section-title">⚡ Humeurs & Ambiances</div>
+      <div class="nav-list" id="navMoods"></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-view" id="mainView">
+    <div class="topbar">
+      <div class="view-header">
+        <h1 id="viewTitle">MUSIQUE NOAH</h1>
+        <p id="viewSubtitle">Lecteur Cloud Google Drive & Local — Accessible partout</p>
+      </div>
+
+      <div class="toolbar-actions" id="toolbarActions" style="display:none;">
+        <select class="select-filter" id="artistFilter">
+          <option value="ALL">🎤 Tous les artistes</option>
+        </select>
+        <input type="text" class="search-box" id="searchInput" placeholder="🔍 Rechercher titre, artiste, album...">
+        <button class="btn-play-context" id="btnPlayList">▶ Lire la liste</button>
+        <button class="btn-shuffle-context" id="btnShuffleList">🔀 Aléatoire</button>
+      </div>
+    </div>
+
+    <div class="dropzone-container" id="dropzoneContainer">
+      <div class="dropzone" id="dropzone">
+        <div class="dropzone-icon">☁️🎵</div>
+        <h2>Connexion à ton Google Drive</h2>
+        <p>
+          Colle ton <strong>ID Client Google OAuth</strong> ci-dessous (mémorisé automatiquement dans ton navigateur), puis connecte-toi pour streamer ton dossier <strong>MUSIQUE NOAH</strong> depuis l'IUT, ton iPhone ou chez toi.
+        </p>
+
+        <div class="config-box">
+          <label for="clientIdInput">ID Client Google OAuth (ex: 123456-abc.apps.googleusercontent.com)</label>
+          <div class="config-row">
+            <input type="text" id="clientIdInput" class="config-input" placeholder="Colle ton ID Client Google ici...">
+            <button class="btn-save-cfg" id="btnSaveClientId">💾 Enregistrer</button>
+          </div>
+          <div style="margin-top:10px;">
+            <label for="folderNameInput">Nom exact du dossier sur Google Drive</label>
+            <input type="text" id="folderNameInput" class="config-input" value="MUSIQUE NOAH" style="width:100%;">
+          </div>
+        </div>
+
+        <div class="dz-buttons">
+          <button class="btn-gdrive" id="btnConnectDrive" style="padding:13px 22px; font-size:0.96rem;">
+            ☁️ Se connecter avec Google & Charger MUSIQUE NOAH
+          </button>
+          <button class="btn-folder" id="btnDzPick">
+            📂 Ou ouvrir un dossier local sur ce PC
+          </button>
+        </div>
+        <div class="status-msg" id="driveStatus"></div>
+      </div>
+    </div>
+
+    <div class="track-list-wrap" id="trackListWrap" style="display:none;">
+      <table class="tracks">
+        <thead>
+          <tr>
+            <th class="col-idx">#</th>
+            <th>Titre / Album</th>
+            <th>Artiste</th>
+            <th>Playlist Spotify</th>
+            <th>Style & Humeur</th>
+          </tr>
+        </thead>
+        <tbody id="trackTableBody"></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<!-- PLAYER BAR -->
+<footer class="player-bar">
+  <div class="now-playing">
+    <div class="cover-box" id="coverBox">💿</div>
+    <div class="np-info">
+      <div class="np-title" id="npTitle">Aucun titre en cours</div>
+      <div class="np-artist" id="npArtist">Connecte Google Drive ou choisis un dossier local</div>
+      <div class="np-tags" id="npTags"></div>
+    </div>
+  </div>
+
+  <div class="player-controls">
+    <div class="ctrl-buttons">
+      <button class="ctrl-btn" id="btnToggleShuffle" title="Mode aléatoire (S)">🔀</button>
+      <button class="ctrl-btn" id="btnPrev" title="Précédent (P)">⏮</button>
+      <button class="ctrl-btn-play" id="btnPlayPause" title="Lecture / Pause (Espace)">▶</button>
+      <button class="ctrl-btn" id="btnNext" title="Suivant (N)">⏭</button>
+      <button class="ctrl-btn" id="btnRepeat" title="Répéter (Off / Tout / 1 titre)">🔁</button>
+    </div>
+    <div class="progress-row">
+      <span id="timeCurrent">0:00</span>
+      <input type="range" class="seek-bar" id="seekBar" min="0" max="100" value="0" step="0.1">
+      <span id="timeTotal">0:00</span>
+    </div>
+  </div>
+
+  <div class="player-extra">
+    <span class="queue-badge" id="queueInfo" title="Position dans la file de lecture">0 / 0</span>
+    <span style="font-size:1rem;">🔊</span>
+    <input type="range" class="vol-bar" id="volBar" min="0" max="1" step="0.02" value="0.85">
+  </div>
+</footer>
+
+<audio id="audioPlayer" playsinline></audio>
+
+<script>
+// Tu peux aussi coller ton ID Client Google directement entre les guillemets ci-dessous avant d'héberger le fichier :
+const DEFAULT_GOOGLE_CLIENT_ID = "";
+
+const LOCAL_MANIFEST = [];
+
+// Base de connaissances Spotify + Styles + Humeurs (381 titres)
+const SPOTIFY_DB = {"electriccallboy|elevatoroperator":{"ar":"Electric Callboy","ti":"Elevator Operator","al":"TANZNEID","yr":"2026","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":145},"plk|pocahontas":{"ar":"PLK","ti":"Pocahontas","al":"Grand Garçon","yr":"2026","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":124},"disiz|melodrama":{"ar":"disiz","ti":"melodrama","al":"on s'en rappellera pas","yr":"2025","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":154},"jokair|noumea":{"ar":"Jok'air","ti":"Nouméa","al":"Nouméa","yr":"2026","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport"],"bp":154},"mauvaisdjo|maladie":{"ar":"Mauvais djo","ti":"Maladie","al":"L'undertaker","yr":"2026","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":130},"justice|flowerinahurricane":{"ar":"Justice","ti":"Flower In A Hurricane (feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard) [From GTAVI: Original Score]","al":"Flower In A Hurricane (feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard) [From GTAVI: Original Score]","yr":"2026","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques","Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":126},"tiakola|melodecale":{"ar":"Tiakola","ti":"Mélo Décalé","al":"WpointM","yr":"2026","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":140},"teddybear|chaussuresroses":{"ar":"TeddyBear","ti":"Chaussures Roses","al":"Le Plus Beau","yr":"2026","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":87},"tatu|allthethingsshesaid":{"ar":"t.A.T.u.","ti":"All The Things She Said","al":"200 KM/H In The Wrong Lane (10th Anniversary Edition)","yr":"2002","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":180},"ghost|squarehammer":{"ar":"Ghost","ti":"Square Hammer","al":"Meliora (Deluxe Edition)","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":130},"plk|emotif":{"ar":"PLK","ti":"Émotif (Booska 1H)","al":"Polak","yr":"2019","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":134},"lomepal|tropbeau":{"ar":"Lomepal","ti":"Trop beau","al":"Jeannine","yr":"2018","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Posé, Épique & Nocturne"],"bp":124},"quincyjones|ironsidethemefromironside":{"ar":"Quincy Jones","ti":"Ironside - Theme From \"Ironside\"","al":"Smackwater Jack","yr":"1971","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":134},"nancysinatra|bangbang":{"ar":"Nancy Sinatra","ti":"Bang Bang (My Baby Shot Me Down)","al":"How Does That Grab You? (2024 Reissue)","yr":"1966","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":124},"bodycount|bodycount":{"ar":"Body Count","ti":"Body Count","al":"Body Count","yr":"1992","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":186},"montjoie|lablanchehermine":{"ar":"Montjoie !","ti":"La Blanche Hermine","al":"Chants de Tradition","yr":"2024","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Posé, Épique & Nocturne"],"bp":94},"rockin1000|sevennationarmy":{"ar":"Rockin'1000","ti":"Seven Nation Army - Live","al":"That's Live - Live in Cesena 2016","yr":"2017","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":120},"lescowboysfringants|marinemarchande":{"ar":"Les Cowboys Fringants","ti":"Marine marchande","al":"Octobre","yr":"2015","pl":["Titres likés"],"st":["Rock & Classiques","Chanson & Pop FR"],"mo":["Énergie Max & Sport"],"bp":152},"nadau|lencantada":{"ar":"Nadau","ti":"L'encantada","al":"Olympia 2010","yr":"2018","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":98},"walkthemoon|shutupanddance":{"ar":"WALK THE MOON","ti":"Shut Up and Dance","al":"TALKING IS HARD","yr":"2014","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":128},"renanluce|lalettre":{"ar":"Renan Luce","ti":"La lettre","al":"Repenti","yr":"2006","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":130},"avrillavigne|sk8erboi":{"ar":"Avril Lavigne","ti":"Sk8er Boi","al":"Let Go","yr":"2002","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":150},"bonjovi|itsmylife":{"ar":"Bon Jovi","ti":"It's My Life","al":"Crush","yr":"2000","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":120},"foofighters|everlong":{"ar":"Foo Fighters","ti":"Everlong","al":"The Colour And The Shape","yr":"1997","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":158},"u2|newyearsday":{"ar":"U2","ti":"New Year's Day","al":"The Best Of 1980 - 1990","yr":"1998","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along"],"bp":133},"muse|hysteria":{"ar":"Muse","ti":"Hysteria","al":"Absolution","yr":"2003","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":186},"thekillers|mrbrightside":{"ar":"The Killers","ti":"Mr. Brightside","al":"Hot Fuss","yr":"2004","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":148},"hypelezz|thelogicalsong":{"ar":"HYPELEZZ","ti":"The Logical Song","al":"The Logical Song","yr":"2022","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":128},"noresolve|countingstars":{"ar":"No Resolve","ti":"Counting Stars","al":"Counting Stars","yr":"2023","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":119},"u2|sundaybloodysunday":{"ar":"U2","ti":"Sunday Bloody Sunday - Remastered 2008","al":"War (Remastered)","yr":"1983","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":101},"kyo|legraal":{"ar":"Kyo","ti":"Le Graal","al":"L'équilibre","yr":"2014","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":122},"indila|dernieredanse":{"ar":"Indila","ti":"Dernière danse","al":"Mini World","yr":"2014","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Posé, Épique & Nocturne"],"bp":115},"davidguetta|titanium":{"ar":"David Guetta","ti":"Titanium (feat. Sia)","al":"Nothing but the Beat (Ultimate Edition)","yr":"2012","pl":["Titres likés","NOAH_"],"st":["Électro, Dance & Pop"],"mo":["Posé, Épique & Nocturne"],"bp":126},"robbiewilliams|angels":{"ar":"Robbie Williams","ti":"Angels","al":"Life Thru A Lens","yr":"1997","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":150},"triangledesbermudes|charger":{"ar":"TRIANGLE DES BERMUDES","ti":"Charger","al":"Franchement !","yr":"2025","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":128},"direstraits|sultansofswing":{"ar":"Dire Straits","ti":"Sultans Of Swing - Live At The BBC","al":"Live At The BBC","yr":"1995","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":142},"captainjp|enculer":{"ar":"Captain JP","ti":"ENCULER","al":"ENCULER","yr":"2025","pl":["Titres likés","NOAH_","Les classiques"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":126},"rednex|cottoneyejoe":{"ar":"Rednex","ti":"Cotton Eye Joe","al":"Sex & Violins","yr":"1994","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":132},"ultravomit|patatasbravas":{"ar":"Ultra Vomit","ti":"Patatas Bravas (feat. Crisix)","al":"Ultra Vomit et le Pouvoir de la Puissance","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":107},"dropkickmurphys|rosetattoo":{"ar":"Dropkick Murphys","ti":"Rose Tattoo","al":"Signed and Sealed In Blood","yr":"2013","pl":["Titres likés","NOAH_"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":108},"matmatah|populaire":{"ar":"Matmatah","ti":"Populaire","al":"Miscellanées bissextiles","yr":"2023","pl":["Titres likés"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":100},"powerwolf|sanctifiedwithdynamite":{"ar":"Powerwolf","ti":"Sanctified with Dynamite","al":"Blood of the Saints","yr":"2011","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":88},"shakaponk|dadalgorhythm":{"ar":"Shaka Ponk","ti":"Dad’Algorhythm","al":"Shaka Ponk","yr":"2023","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":170},"ledzeppelin|rockandroll":{"ar":"Led Zeppelin","ti":"Rock and Roll - Live: O2 Arena, London - December 10, 2007","al":"Celebration Day","yr":"2012","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":166},"limpbizkit|mygeneration":{"ar":"Limp Bizkit","ti":"My Generation","al":"Chocolate Starfish And The Hot Dog Flavored Water","yr":"2000","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":104},"adele|skyfall":{"ar":"Adele","ti":"Skyfall","al":"Skyfall","yr":"2012","pl":["Titres likés","NOAH_"],"st":["Électro, Dance & Pop"],"mo":["Posé, Épique & Nocturne"],"bp":76},"theoffspring|goneaway1997":{"ar":"The Offspring","ti":"Gone Away - 1997","al":"Ixnay On The Hombre","yr":"1997","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":111},"creed|onelastbreath":{"ar":"Creed","ti":"One Last Breath","al":"Weathered","yr":"2001","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":127},"breakingbenjamin|awaken":{"ar":"Breaking Benjamin","ti":"Awaken","al":"Awaken","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":97},"calogero|unjouraumauvaisendroit":{"ar":"Calogero","ti":"Un jour au mauvais endroit","al":"Les feux d'artifice","yr":"2015","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":132},"wasp|sleeping":{"ar":"W.A.S.P.","ti":"Sleeping (In The Fire)","al":"W.A.S.P.","yr":"1984","pl":["Titres likés"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":92},"sansvoies|rappelletoi":{"ar":"Sans Voies","ti":"Rappelle-toi","al":"Le bonheur des tempêtes","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":140},"michelsardou|leslacsduconnemara":{"ar":"Michel Sardou","ti":"Les lacs du Connemara","al":"Les Lacs Du Connemara","yr":"2004","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":112},"superbus|lola":{"ar":"Superbus","ti":"Lola (feat. Nicola Sirkis)","al":"OK KO","yr":"2025","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":124},"manau|maisquiestlabelette":{"ar":"Manau","ti":"Mais qui est la belette","al":"Panique Celtique","yr":"1998","pl":["Titres likés"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":100},"matmatah|lafilleduchatnoir":{"ar":"Matmatah","ti":"La fille du chat noir","al":"La Ouache","yr":"1998","pl":["Titres likés","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":172},"denezprigent|gortozaranfromblackhawkdown":{"ar":"Denez Prigent","ti":"Gortoz A Ran - From \"Black Hawk Down\"","al":"Irvi","yr":"2000","pl":["Titres likés"],"st":["Breton & Celtique"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":72},"depechemode|personaljesus":{"ar":"Depeche Mode","ti":"Personal Jesus","al":"Violator (Deluxe)","yr":"1990","pl":["Titres likés"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Posé, Épique & Nocturne"],"bp":130},"cachemire|alorsondanse":{"ar":"Cachemire","ti":"ALORS ON DANSE","al":"ALORS ON DANSE","yr":"2021","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport"],"bp":142},"depechemode|enjoythesilence":{"ar":"Depeche Mode","ti":"Enjoy the Silence","al":"Violator | The 12\" Singles","yr":"2022","pl":["Titres likés"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":113},"maskhagazh|armorilien":{"ar":"Mask Ha Gazh","ti":"Armorilien (Original)","al":"Sources","yr":"2007","pl":["Titres likés","NOAH_"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":147},"nolwennleroy|lajumentdemichao":{"ar":"Nolwenn Leroy","ti":"La jument de Michao","al":"Bretonne (Edition Noël)","yr":"2010","pl":["Titres likés"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":104},"nolwennleroy|brest":{"ar":"Nolwenn Leroy","ti":"Brest","al":"Bretonne (Edition Noël)","yr":"2010","pl":["Titres likés","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":85},"thepolice|everybreathyoutake":{"ar":"The Police","ti":"Every Breath You Take","al":"Synchronicity (Remastered 2003)","yr":"1983","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":117},"muse|timeisrunningout":{"ar":"Muse","ti":"Time is Running Out","al":"Absolution","yr":"2003","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":118},"richardwagner|lachevaucheedeswalkyries":{"ar":"Richard Wagner","ti":"La chevauchée des Walkyries","al":"Fantasia","yr":"1991","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":98},"aerosmith|dreamon":{"ar":"Aerosmith","ti":"Dream On","al":"Aerosmith","yr":"1973","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":78},"acdc|biggun":{"ar":"AC-DC","ti":"Big Gun","al":"Backtracks","yr":"2009","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":133},"ozzyosbourne|crazytrain":{"ar":"Ozzy Osbourne","ti":"Crazy Train","al":"Blizzard of Ozz (Expanded Edition)","yr":"1980","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":138},"thundermother|whatever":{"ar":"Thundermother","ti":"Whatever","al":"Thundermother","yr":"2018","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":168},"downstait|kingdom":{"ar":"Downstait","ti":"Kingdom","al":"Kingdom","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":160},"franciscabrel|jelaimeamourir":{"ar":"Francis Cabrel","ti":"Je l'aime à mourir - Remastered","al":"Les chemins de traverse (Remastered)","yr":"1979","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":151},"judaspriest|breakingthelaw":{"ar":"Judas Priest","ti":"Breaking the Law","al":"British Steel","yr":"1980","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":164},"yvesmontand|abicyclette":{"ar":"Yves Montand","ti":"À bicyclette","al":"Yves Montand Gold","yr":"2007","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":74},"corona|therhythmofthenight":{"ar":"Corona","ti":"The Rhythm of the Night","al":"The Rhythm of the Night","yr":"1994","pl":["Titres likés"],"st":["Électro, Dance & Pop"],"mo":["Festif & Sing-Along"],"bp":128},"robbiewilliams|feel":{"ar":"Robbie Williams","ti":"Feel","al":"Escapology","yr":"2002","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":98},"images|lesdemonsdeminuit":{"ar":"Images","ti":"Les démons de minuit (Version single)","al":"Les démons de minuit - EP","yr":"2016","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":118},"debutdesoiree|nuitdefolie":{"ar":"Début De Soirée","ti":"Nuit de folie","al":"Jardins d'enfants (Expanded Edition)","yr":"1989","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":122},"jeanjacquesgoldman|encoreunmatin":{"ar":"Jean-Jacques Goldman","ti":"Encore un matin","al":"Positif","yr":"1984","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":128},"partenaireparticulier|partenaireparticulier":{"ar":"Partenaire Particulier","ti":"Partenaire Particulier","al":"Le son des années 80","yr":"2009","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":156},"queen|iwanttobreakfreesingleremix":{"ar":"Queen","ti":"I Want To Break Free - Single Remix","al":"The Works (Deluxe Edition 2011 Remaster)","yr":"1984","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":109},"blondie|callme":{"ar":"Blondie","ti":"Call Me","al":"Atomic/Atomix","yr":"1999","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":143},"oasis|wonderwall":{"ar":"Oasis","ti":"Wonderwall","al":"(What's the Story) Morning Glory?","yr":"1995","pl":["Titres likés"],"st":["Électro, Dance & Pop"],"mo":["Énergie Max & Sport"],"bp":174},"abba|gimmegimmegimme":{"ar":"ABBA","ti":"Gimme! Gimme! Gimme! (A Man After Midnight)","al":"Voulez-Vous","yr":"1979","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":120},"michelberger|vivre":{"ar":"Michel Berger","ti":"Vivre","al":"Vivre","yr":"2022","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":133},"jeanjacquesgoldman|envolemoi":{"ar":"Jean-Jacques Goldman","ti":"Envole-moi","al":"Positif","yr":"1984","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":113},"indochine|noscelebrations":{"ar":"Indochine","ti":"Nos célébrations","al":"Nos célébrations","yr":"2020","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":126},"louiseattaque|jtemmeneauvent":{"ar":"Louise Attaque","ti":"J't'emmène au vent","al":"Louise Attaque","yr":"1997","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":137},"greenday|holidayboulevardofbrokendreams":{"ar":"Green Day","ti":"Holiday / Boulevard of Broken Dreams","al":"American Idiot","yr":"2004","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Énergie Max & Sport"],"bp":167},"systemofadown|ieaiaio":{"ar":"System Of A Down","ti":"I-E-A-I-A-I-O","al":"Steal This Album!","yr":"2002","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline"],"bp":133},"theoffspring|thekidsarentalright":{"ar":"The Offspring","ti":"The Kids Aren't Alright","al":"Americana","yr":"1998","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":100},"survivor|eyeofthetiger2006master":{"ar":"Survivor","ti":"Eye of the Tiger - 2006 Master","al":"Eye Of The Tiger 2006 Master","yr":"2006","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":109},"acdc|backinblack":{"ar":"AC-DC","ti":"Back In Black","al":"Back In Black","yr":"1980","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":188},"survivor|burningheartfromrockyivsoundtrack":{"ar":"Survivor","ti":"Burning Heart - From \"Rocky IV\" Soundtrack","al":"Survivor Greatest Hits","yr":"1993","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":98},"ultravomit|doigtsdemetal":{"ar":"Ultra Vomit","ti":"Doigts de Metal","al":"Ultra Vomit et le Pouvoir de la Puissance","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":100},"europe|thefinalcountdown":{"ar":"Europe","ti":"The Final Countdown","al":"The Final Countdown (Expanded Edition)","yr":"1986","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":118},"bonjovi|livinonaprayer":{"ar":"Bon Jovi","ti":"Livin' On A Prayer","al":"Slippery When Wet (Deluxe Edition)","yr":"1986","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":123},"skindred|gimmethatboom":{"ar":"Skindred","ti":"Gimme That Boom","al":"Smile","yr":"2023","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":98},"airbourne|toomuchtooyoungtoofast":{"ar":"Airbourne","ti":"Too Much, Too Young, Too Fast","al":"Runnin' Wild (Special Edition)","yr":"2007","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":114},"lesmarinsdiroise|santiano":{"ar":"Les Marins D'Iroise","ti":"Santiano","al":"Les Marins D'Iroise","yr":"2011","pl":["Titres likés","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":115},"soldatlouis|cestunpays":{"ar":"Soldat Louis","ti":"C'est un pays","al":"Pavillon Noir","yr":"1990","pl":["Titres likés","NOAH_","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":132},"badwolves|zombie":{"ar":"Bad Wolves","ti":"Zombie","al":"Disobey","yr":"2018","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline"],"bp":77},"acdc|shotinthedark":{"ar":"AC-DC","ti":"Shot In The Dark","al":"POWER UP","yr":"2020","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along"],"bp":114},"rem|losingmyreligion":{"ar":"R.E.M.","ti":"Losing My Religion","al":"Out Of Time (25th Anniversary Edition)","yr":"1991","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":126},"thewhitestripes|sevennationarmy":{"ar":"The White Stripes","ti":"Seven Nation Army","al":"Elephant","yr":"2003","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":124},"superbus|traveltheworld":{"ar":"Superbus","ti":"Travel The World","al":"Wow","yr":"2006","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":126},"jeanjacquesgoldman|jemarcheseul":{"ar":"Jean-Jacques Goldman","ti":"Je marche seul","al":"Non homologué","yr":"1985","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":133},"evanescence|afterlife":{"ar":"Evanescence","ti":"Afterlife (from the Netflix Series \"Devil May Cry\")","al":"Afterlife (from the Netflix Series \"Devil May Cry\")","yr":"2025","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":130},"ghost|lachryma":{"ar":"Ghost","ti":"Lachryma","al":"Lachryma","yr":"2025","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":111},"brucespringsteen|bornintheusa":{"ar":"Bruce Springsteen","ti":"Born in the U.S.A.","al":"Born In The U.S.A.","yr":"1984","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":122},"thekillers|somebodytoldme":{"ar":"The Killers","ti":"Somebody Told Me","al":"Hot Fuss","yr":"2004","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":138},"marilynmanson|thebeautifulpeople":{"ar":"Marilyn Manson","ti":"The Beautiful People","al":"Antichrist Superstar","yr":"1996","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":144},"alanstivell|trimartolod":{"ar":"Alan Stivell","ti":"Tri Martolod","al":"Ar Pep Gwellan - Best Of","yr":"2012","pl":["Titres likés"],"st":["Breton & Celtique"],"mo":["Festif & Sing-Along"],"bp":101},"strollad|stmalo":{"ar":"Strollad","ti":"St Malo","al":"Yec' Hed Mat","yr":"2001","pl":["Titres likés","Les classiques"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":174},"acdc|touchtoomuch":{"ar":"AC-DC","ti":"Touch Too Much","al":"Highway to Hell","yr":"1979","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":123},"metallica|whereverimayroam":{"ar":"Metallica","ti":"Wherever I May Roam - Remastered 2021","al":"Metallica (Remastered 2021)","yr":"2021","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Riffs Lourds & Adrénaline"],"bp":131},"soldatlouis|lebagdaddelannbihoue":{"ar":"Soldat Louis","ti":"Le Bagdad de Lann Bihoué","al":"Itinéraires 1988-2006 (Le meilleur de Soldat Louis en 30 chansons)","yr":"2006","pl":["Titres likés","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":95},"ultravomit|calojira":{"ar":"Ultra Vomit","ti":"Calojira","al":"Panzer Surprise !","yr":"2017","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline"],"bp":90},"skidrow|18andlife":{"ar":"Skid Row","ti":"18 and Life","al":"Skid Row","yr":"1989","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":181},"theoffspring|alliwant":{"ar":"The Offspring","ti":"All I Want","al":"Ixnay On The Hombre","yr":"1997","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":173},"systemofadown|lonelyday":{"ar":"System Of A Down","ti":"Lonely Day","al":"Hypnotize","yr":"2005","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline","Posé, Épique & Nocturne"],"bp":113},"kreator|satanisreal":{"ar":"Kreator","ti":"Satan Is Real","al":"Gods of Violence","yr":"2017","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":102},"windrose|mineminemine":{"ar":"Wind Rose","ti":"Mine Mine Mine!","al":"Wintersaga","yr":"2019","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":188},"avengedsevenfold|naturalbornkiller":{"ar":"Avenged Sevenfold","ti":"Natural Born Killer","al":"Nightmare","yr":"2010","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":185},"nolwennleroy|trimartolod":{"ar":"Nolwenn Leroy","ti":"Tri Martolod","al":"Bretonne (Edition Noël)","yr":"2010","pl":["Titres likés"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":94},"milliondollarreload|bulletsinthesky":{"ar":"Million Dollar Reload","ti":"Bullets in the Sky","al":"A Sinner's Saint","yr":"2012","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":138},"falconer|mindtraveller":{"ar":"Falconer","ti":"Mindtraveller","al":"Falconer","yr":"2001","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":188},"imperialage|theawakening":{"ar":"Imperial Age","ti":"The Awakening","al":"The Legacy of Atlantis","yr":"2018","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":82},"blindguardian|mirrormirror":{"ar":"Blind Guardian","ti":"Mirror Mirror - Remastered 2007","al":"Nightfall in Middle Earth (Remastered 2007)","yr":"1998","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":178},"marilynmanson|sweetdreams":{"ar":"Marilyn Manson","ti":"Sweet Dreams (Are Made Of This)","al":"Smells Like Children","yr":"1995","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":93},"jadenbojsen|letsgo":{"ar":"Jaden Bojsen","ti":"LET'S GO","al":"LET'S GO","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":129},"sabaton|thelaststand":{"ar":"Sabaton","ti":"The Last Stand","al":"The Last Stand","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":104},"powerwolf|armyofthenight":{"ar":"Powerwolf","ti":"Army of the Night","al":"Blessed & Possessed","yr":"2015","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":172},"threedaysgrace|painkiller":{"ar":"Three Days Grace","ti":"Painkiller","al":"Human","yr":"2015","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":178},"theoffspring|youregonnagofarkid":{"ar":"The Offspring","ti":"You're Gonna Go Far, Kid","al":"Rise And Fall, Rage And Grace","yr":"2008","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":126},"korn|comingundone":{"ar":"Korn","ti":"Coming Undone","al":"See You On the Other Side","yr":"2005","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":75},"powerwolf|wedrinkyourblood":{"ar":"Powerwolf","ti":"We Drink Your Blood","al":"Blood of the Saints","yr":"2011","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":116},"rammstein|meinherzbrennt":{"ar":"Rammstein","ti":"Mein Herz brennt - Live","al":"Paris (Live)","yr":"2017","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":83},"rammstein|duhast":{"ar":"Rammstein","ti":"Du hast - Live","al":"Paris (Live)","yr":"2017","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":125},"metallica|one":{"ar":"Metallica","ti":"One","al":"...And Justice For All","yr":"1988","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":102},"imperialanalgammes|monsmeg":{"ar":"Impérial AnalGammes","ti":"Mons Meg","al":"Ci-gît notre espoir","yr":"2022","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":184},"megadeth|dukenukem":{"ar":"Megadeth","ti":"Duke Nukem","al":"Warchest","yr":"2007","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":167},"lesramoneursdemenhirs|lablanchehermine":{"ar":"Les Ramoneurs de Menhirs","ti":"La blanche hermine","al":"Amzer an dispac'h !","yr":"2010","pl":["Titres likés","NOAH_"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":172},"rammstein|ichwill":{"ar":"Rammstein","ti":"Ich will - Live","al":"Paris (Live)","yr":"2017","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":128},"trust|antisocial":{"ar":"TRUST","ti":"Antisocial","al":"Antisocial - Le Meilleur Des Années CBS","yr":"2004","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport"],"bp":90},"threedaysgrace|animalihavebecome":{"ar":"Three Days Grace","ti":"Animal I Have Become","al":"One-X","yr":"2006","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":122},"linkinpark|faint":{"ar":"Linkin Park","ti":"Faint","al":"Meteora","yr":"2003","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":135},"greenday|americanidiot":{"ar":"Green Day","ti":"American Idiot","al":"American Idiot","yr":"2004","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":186},"rammstein|amerika":{"ar":"Rammstein","ti":"Amerika","al":"Reise, Reise","yr":"2004","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":125},"architects|seeingred":{"ar":"Architects","ti":"Seeing Red","al":"Seeing Red","yr":"2023","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":164},"pinkfloyd|anotherbrickinthewallpt2":{"ar":"Pink Floyd","ti":"Another Brick in the Wall, Pt. 2","al":"The Wall","yr":"1979","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":104},"ultravomit|lapuissancedupouvoir":{"ar":"Ultra Vomit","ti":"La Puissance du Pouvoir","al":"Ultra Vomit et le Pouvoir de la Puissance","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":130},"ultravomit|kammthaar":{"ar":"Ultra Vomit","ti":"Kammthaar","al":"Panzer Surprise !","yr":"2017","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":134},"scorpions|stilllovingyou":{"ar":"Scorpions","ti":"Still Loving You","al":"Comeblack","yr":"2011","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":104},"scorpions|rockyoulikeahurricane2015":{"ar":"Scorpions","ti":"Rock You Like a Hurricane - 2015 - Remaster","al":"Love At First Sting","yr":"1984","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":125},"bringmethehorizon|throne":{"ar":"Bring Me The Horizon","ti":"Throne","al":"That's The Spirit","yr":"2015","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":144},"matmatah|lapologie":{"ar":"Matmatah","ti":"L'apologie","al":"La Ouache","yr":"1998","pl":["Titres likés","NOAH_","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":124},"tx2|mad":{"ar":"TX2","ti":"MAD (feat. Ice Nine Kills)","al":"MAD (feat. Ice Nine Kills)","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":120},"simpleplan|whatsnewscoobydoo":{"ar":"Simple Plan","ti":"What's New Scooby-Doo?","al":"What's New Scooby-Doo?","yr":"2021","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Énergie Max & Sport"],"bp":158},"renaud|leperenoelnoir":{"ar":"Renaud","ti":"Le Père Noël noir","al":"Le Retour De Gerard Lambert (Remastered)","yr":"1981","pl":["Titres likés","NOAH_","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":136},"metallica|nothingelsematters":{"ar":"Metallica","ti":"Nothing Else Matters","al":"Metallica","yr":"1991","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":142},"metallica|entersandman":{"ar":"Metallica","ti":"Enter Sandman","al":"Metallica","yr":"1991","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Festif & Sing-Along"],"bp":123},"blacksabbath|paranoid":{"ar":"Black Sabbath","ti":"Paranoid","al":"The Ultimate Collection","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":163},"him|wickedgame":{"ar":"HIM","ti":"Wicked Game","al":"Greatest Love Songs Vol. 666","yr":"1997","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":120},"metallica|fadetoblack":{"ar":"Metallica","ti":"Fade To Black - Remastered","al":"Ride The Lightning (Deluxe / Remastered)","yr":"1984","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":114},"davidguetta|babydonthurtme":{"ar":"David Guetta","ti":"Baby Don't Hurt Me","al":"Baby Don't Hurt Me","yr":"2023","pl":["Titres likés"],"st":["Électro, Dance & Pop"],"mo":["Énergie Max & Sport"],"bp":128},"adenfoyer|theballetgirl":{"ar":"Aden Foyer","ti":"The Ballet Girl","al":"The Ballet Girl","yr":"2023","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along"],"bp":118},"linkinpark|runaway":{"ar":"Linkin Park","ti":"Runaway","al":"Hybrid Theory (Bonus Edition)","yr":"2000","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":109},"systemofadown|cigaro":{"ar":"System Of A Down","ti":"Cigaro","al":"Mezmerize","yr":"2005","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":111},"skillet|theresistance":{"ar":"Skillet","ti":"The Resistance","al":"Unleashed","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":156},"goddessesofbagpipes|shippinguptobostonentersandman":{"ar":"Goddesses of Bagpipes","ti":"Shipping up to Boston / Enter Sandman","al":"Shipping up to Boston / Enter Sandman","yr":"2018","pl":["Titres likés","NOAH_"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":125},"matmatah|emma":{"ar":"Matmatah","ti":"Emma","al":"La Ouache","yr":"1998","pl":["Titres likés","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":192},"strollad|strollad":{"ar":"Strollad","ti":"Strollad","al":"Yec' Hed Mat","yr":"2001","pl":["Titres likés","NOAH_","Les classiques"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":184},"windrose|diggydiggyhole":{"ar":"Wind Rose","ti":"Diggy Diggy Hole","al":"Wintersaga","yr":"2019","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":125},"mika|ellemedit":{"ar":"MIKA","ti":"Elle me dit","al":"The Origin Of Love","yr":"2012","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport"],"bp":126},"zaz|onira":{"ar":"Zaz","ti":"On ira","al":"Recto verso (Deluxe)","yr":"2013","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":78},"calogero|enapesanteursingle":{"ar":"Calogero","ti":"En apesanteur - Single Version","al":"Calogero","yr":"2002","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":140},"johnnyhallyday|lepenitencier":{"ar":"Johnny Hallyday","ti":"Le pénitencier","al":"Le pénitencier","yr":"1964","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":123},"johnnyhallyday|allumerlefeu":{"ar":"Johnny Hallyday","ti":"Allumer le feu","al":"Ce que je sais","yr":"1998","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":140},"indochine|3sex":{"ar":"Indochine","ti":"3SEX","al":"3SEX","yr":"2020","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":138},"hoshi|tamariniere":{"ar":"Hoshi","ti":"Ta marinière","al":"Il suffit d'y croire (Version deluxe)","yr":"2018","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":122},"skillet|ashinthewind":{"ar":"Skillet","ti":"Ash In The Wind","al":"Revolution","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":110},"metallica|theunforgiven":{"ar":"Metallica","ti":"The Unforgiven","al":"Metallica","yr":"1991","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":139},"nickelback|burnittotheground":{"ar":"Nickelback","ti":"Burn It to the Ground","al":"Dark Horse","yr":"2008","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":132},"linkinpark|twofaced":{"ar":"Linkin Park","ti":"Two Faced","al":"From Zero","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":92},"systemofadown|byob":{"ar":"System Of A Down","ti":"B.Y.O.B.","al":"Mezmerize","yr":"2005","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":101},"scorpions|rockyoulikeahurricane2011":{"ar":"Scorpions","ti":"Rock You Like a Hurricane - 2011","al":"Comeblack","yr":"2011","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":124},"thecure|andnothingisforever":{"ar":"The Cure","ti":"And Nothing Is Forever","al":"Songs Of A Lost World","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":120},"thecure|alone":{"ar":"The Cure","ti":"Alone","al":"Songs Of A Lost World","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":100},"acdc|highwaytohell":{"ar":"AC-DC","ti":"Highway to Hell","al":"Highway to Hell","yr":"1979","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":116},"linkinpark|newdivide":{"ar":"Linkin Park","ti":"New Divide","al":"Papercuts","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline"],"bp":118},"u2|pride":{"ar":"U2","ti":"Pride (In The Name Of Love) - Remastered 2009","al":"The Unforgettable Fire (Deluxe Edition Remastered)","yr":"1984","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":106},"trapt|headstrong":{"ar":"Trapt","ti":"Headstrong","al":"Trapt","yr":"2002","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":185},"scorpions|windofchange":{"ar":"Scorpions","ti":"Wind Of Change","al":"Crazy World","yr":"1990","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":152},"linkinpark|heavyisthecrown":{"ar":"Linkin Park","ti":"Heavy Is the Crown","al":"From Zero","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":128},"linkinpark|theemptinessmachine":{"ar":"Linkin Park","ti":"The Emptiness Machine","al":"From Zero","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":184},"ironmaiden|fearofthedark2015":{"ar":"Iron Maiden","ti":"Fear of the Dark - 2015 Remaster","al":"Fear of the Dark (2015 Remaster)","yr":"1992","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":110},"linkinpark|whativedone":{"ar":"Linkin Park","ti":"What I've Done","al":"Minutes to Midnight","yr":"2007","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":120},"airbourne|runninwild":{"ar":"Airbourne","ti":"Runnin' Wild","al":"Runnin' Wild (Special Edition)","yr":"2007","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":162},"fallinginreverse|prequel":{"ar":"Falling In Reverse","ti":"Prequel","al":"Popular Monster","yr":"2024","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":116},"silmarils|auparadis":{"ar":"Silmarils","ti":"Au Paradis","al":"Apocalypto","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":154},"linkinpark|burnitdown":{"ar":"Linkin Park","ti":"BURN IT DOWN","al":"LIVING THINGS","yr":"2012","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":110},"queen|wewillrockyou":{"ar":"Queen","ti":"We Will Rock You - Remastered 2011","al":"News Of The World (2011 Remaster)","yr":"1977","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":81},"ultraviolence|nightmares":{"ar":"Ultra-Violence","ti":"Nightmares","al":"Nightmares","yr":"2023","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":112},"fosterthepeople|pumpedupkicks":{"ar":"Foster The People","ti":"Pumped Up Kicks","al":"Torches","yr":"2011","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":128},"systemofadown|toxicity":{"ar":"System Of A Down","ti":"Toxicity","al":"Toxicity","yr":"2001","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":117},"linkinpark|bleeditout":{"ar":"Linkin Park","ti":"Bleed It Out","al":"Minutes to Midnight","yr":"2007","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":140},"metallica|fuel":{"ar":"Metallica","ti":"Fuel","al":"Reload","yr":"1997","pl":["Titres likés"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":107},"yungblud|iwasmadeforlovinyoufromthefallguy":{"ar":"YUNGBLUD","ti":"I Was Made For Lovin’ You - from The Fall Guy","al":"I Was Made For Lovin' You (from The Fall Guy)","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":130},"meshuggah|combustion":{"ar":"Meshuggah","ti":"Combustion","al":"ObZen","yr":"2008","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":110},"evanescence|goingunder":{"ar":"Evanescence","ti":"Going Under","al":"Fallen","yr":"2003","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":175},"avengedsevenfold|afterlife":{"ar":"Avenged Sevenfold","ti":"Afterlife","al":"Avenged Sevenfold","yr":"2007","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":110},"indochine|lechantdescygnessingle":{"ar":"Indochine","ti":"Le chant des cygnes - Single Version","al":"Le chant des cygnes","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":138},"bensonboone|beautifulthings":{"ar":"Benson Boone","ti":"Beautiful Things","al":"Beautiful Things","yr":"2024","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":105},"kavinsky|nightcall":{"ar":"Kavinsky","ti":"Nightcall","al":"Nightcall","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":97},"linkinpark|overeachother":{"ar":"Linkin Park","ti":"Over Each Other","al":"Over Each Other","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline","Posé, Épique & Nocturne"],"bp":148},"indochine|lechantdescygnes":{"ar":"Indochine","ti":"Le chant des cygnes","al":"Babel Babel","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":138},"greenday|boulevardofbrokendreams":{"ar":"Green Day","ti":"Boulevard of Broken Dreams","al":"Boulevard of Broken Dreams","yr":"2004","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":167},"indochine|laventurier":{"ar":"Indochine","ti":"L'aventurier","al":"L'aventurier","yr":"1982","pl":["Titres likés","NOAH_","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":167},"indochine|troisnuitsparsemaine":{"ar":"Indochine","ti":"Trois nuits par semaine","al":"3","yr":"1985","pl":["Titres likés","NOAH_","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":137},"zaz|touslescrislessos":{"ar":"Zaz","ti":"Tous les cris les S.O.S","al":"Balavoine(s)","yr":"2016","pl":["Titres likés","NOAH_","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":176},"renaud|desqueleventsoufflera2013":{"ar":"Renaud","ti":"Dès que le vent soufflera - 2013 Remaster","al":"Morgane De Toi (2013 Remaster)","yr":"1983","pl":["Titres likés","Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":125},"danielbalavoine|touslescrislessos":{"ar":"Daniel Balavoine","ti":"Tous les cris les S.O.S.","al":"Les 50 Plus Belles Chansons","yr":"2008","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":176},"scorpions|sendmeanangel":{"ar":"Scorpions","ti":"Send Me An Angel","al":"Crazy World","yr":"1990","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":81},"donomar|dile":{"ar":"Don Omar","ti":"Dile","al":"The Last Don","yr":"2003","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":94},"eminem|loseyourself":{"ar":"Eminem","ti":"Lose Yourself","al":"Just Lose It","yr":"2004","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":171},"blackeyedpeas|igottafeeling":{"ar":"Black Eyed Peas","ti":"I Gotta Feeling","al":"THE E.N.D. (THE ENERGY NEVER DIES) [Deluxe Version]","yr":"2009","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along"],"bp":128},"eminem|therealslimshady":{"ar":"Eminem","ti":"The Real Slim Shady","al":"The Marshall Mathers LP","yr":"2000","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":105},"gossip|heavycross":{"ar":"Gossip","ti":"Heavy Cross","al":"Music For Men","yr":"2009","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":120},"acdc|rocknrolltrain":{"ar":"AC-DC","ti":"Rock N Roll Train","al":"Black Ice","yr":"2008","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":118},"mozartoperarock|lassasymphonie":{"ar":"Mozart Opera Rock","ti":"L'assasymphonie","al":"Mozart l'Opera Rock (standard)","yr":"2009","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":130},"drowningpool|tearaway":{"ar":"Drowning Pool","ti":"Tear Away","al":"Sinner","yr":"2001","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":133},"chickenfoot|ohyeah":{"ar":"Chickenfoot","ti":"Oh Yeah","al":"Chickenfoot (Bonus Track Edition)","yr":"2009","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":95},"mudvayne|happy":{"ar":"Mudvayne","ti":"Happy?","al":"Lost and Found","yr":"2005","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":100},"rammstein|reisereise":{"ar":"Rammstein","ti":"Reise, Reise","al":"Reise, Reise","yr":"2004","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline","Posé, Épique & Nocturne"],"bp":130},"architects|whenwewereyoung":{"ar":"Architects","ti":"when we were young","al":"the classic symptoms of a broken spirit","yr":"2022","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":170},"korn|youllneverfindme":{"ar":"Korn","ti":"You'll Never Find Me","al":"The Nothing","yr":"2019","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":107},"u2|istillhaventfoundwhatimlookingfor":{"ar":"U2","ti":"I Still Haven't Found What I'm Looking For","al":"The Joshua Tree (Super Deluxe)","yr":"1987","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along"],"bp":101},"avengedsevenfold|hailtotheking":{"ar":"Avenged Sevenfold","ti":"Hail to the King","al":"Hail to the King","yr":"2013","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":118},"trivium|inwaves":{"ar":"Trivium","ti":"In Waves","al":"In Waves (Special Edition)","yr":"2011","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":77},"cryoutforrevenge|alone":{"ar":"Cry Out For Revenge","ti":"Alone","al":"Alone","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":95},"soulsick|breach":{"ar":"Soulsick","ti":"Breach","al":"Breach","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":165},"skillet|feelinvincible":{"ar":"Skillet","ti":"Feel Invincible","al":"Unleashed","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":126},"drowningpool|bodies":{"ar":"Drowning Pool","ti":"Bodies","al":"Sinner","yr":"2001","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":131},"avengedsevenfold|nightmare":{"ar":"Avenged Sevenfold","ti":"Nightmare","al":"Nightmare","yr":"2010","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":130},"architects|animals":{"ar":"Architects","ti":"Animals","al":"For Those That Wish To Exist","yr":"2021","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":95},"rammstein|armeedertristen":{"ar":"Rammstein","ti":"Armee der Tristen","al":"Zeit","yr":"2022","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":86},"korn|heretostay":{"ar":"Korn","ti":"Here To Stay","al":"Untouchables","yr":"2002","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":100},"akiralyhalott|tunjel":{"ar":"A Király Halott","ti":"Tűnj el!","al":"A tiszta lap súlya","yr":"2024","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":140},"muse|uprising":{"ar":"Muse","ti":"Uprising","al":"The Resistance","yr":"2009","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":128},"rammstein|deutschland":{"ar":"Rammstein","ti":"Deutschland","al":"Rammstein","yr":"2019","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":120},"depechemode|personaljesussingle":{"ar":"Depeche Mode","ti":"Personal Jesus - Single Version","al":"The Singles 86-98","yr":"1998","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":130},"theoffspring|selfesteem":{"ar":"The Offspring","ti":"Self Esteem","al":"Smash","yr":"1994","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":105},"cream|whiteroom":{"ar":"Cream","ti":"White Room","al":"Wheels Of Fire","yr":"1968","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":110},"directa|numb":{"ar":"DIRECTA","ti":"Numb","al":"Numb","yr":"2022","pl":["Titres likés","NOAH_"],"st":["Électro, Dance & Pop"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":123},"justlikeearth|intheendphotographerremix":{"ar":"Just Like Earth","ti":"In The End - Photographer Remix","al":"In The End (Photographer Remix)","yr":"2022","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":135},"sevdaliza|alibi":{"ar":"Sevdaliza","ti":"Alibi (with Pabllo Vittar & Yseult)","al":"Alibi (with Pabllo Vittar & Yseult)","yr":"2024","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":127},"linkinpark|intheend":{"ar":"Linkin Park","ti":"In the End","al":"Papercuts","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":105},"linkinpark|lost":{"ar":"Linkin Park","ti":"Lost","al":"Papercuts","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline"],"bp":105},"linkinpark|numb":{"ar":"Linkin Park","ti":"Numb","al":"Papercuts","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline"],"bp":110},"linkinpark|nomoresorrow":{"ar":"Linkin Park","ti":"No More Sorrow","al":"Minutes to Midnight","yr":"2007","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":133},"pinkfloyd|anotherbrickinthewallpt22011":{"ar":"Pink Floyd","ti":"Another Brick In The Wall, Pt. 2 - 2011 Remastered Version","al":"The Wall (Remastered)","yr":"1979","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":104},"gojira|silvera":{"ar":"Gojira","ti":"Silvera","al":"Magma","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":137},"airbourne|backinthegame":{"ar":"Airbourne","ti":"Back In the Game","al":"Black Dog Barking (Special Edition)","yr":"2013","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":97},"deadpoetsociety|runningincircles":{"ar":"Dead Poet Society","ti":"Running In Circles","al":"FISSION","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":142},"gojira|stranded":{"ar":"Gojira","ti":"Stranded","al":"Magma","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":92},"gojira|meaculpa":{"ar":"Gojira","ti":"Mea Culpa (Ah! Ça ira!)","al":"Mea Culpa (Ah! Ça ira!)","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":90},"softcell|taintedlove":{"ar":"Soft Cell","ti":"Tainted Love","al":"Non-Stop Erotic Cabaret","yr":"1981","pl":["Titres likés"],"st":["Rock & Classiques","Électro, Dance & Pop"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":144},"linkinpark|crawling":{"ar":"Linkin Park","ti":"Crawling","al":"Hybrid Theory (Bonus Edition)","yr":"2000","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":105},"rammstein|sonne":{"ar":"Rammstein","ti":"Sonne","al":"Mutter","yr":"2001","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":75},"alphaville|foreveryoung":{"ar":"Alphaville","ti":"Forever Young","al":"Forever Young","yr":"1984","pl":["Titres likés","NOAH_"],"st":["Électro, Dance & Pop"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":137},"dropkickmurphys|imshippinguptoboston":{"ar":"Dropkick Murphys","ti":"I'm Shipping Up To Boston","al":"The Warrior's Code","yr":"2005","pl":["Titres likés","NOAH_"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":129},"gunsnroses|welcometothejungle":{"ar":"Guns N' Roses","ti":"Welcome To The Jungle","al":"Appetite For Destruction","yr":"1987","pl":["Titres likés"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":124},"gims|spider":{"ar":"GIMS","ti":"SPIDER","al":"SPIDER","yr":"2024","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":120},"davidguetta|idontwannawait":{"ar":"David Guetta","ti":"I Don't Wanna Wait","al":"I Don't Wanna Wait","yr":"2024","pl":["Titres likés","NOAH_"],"st":["Électro, Dance & Pop"],"mo":["Posé, Épique & Nocturne"],"bp":130},"ofenbach|feelingsdontlie":{"ar":"Ofenbach","ti":"feelings don't lie","al":"feelings don't lie","yr":"2024","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":100},"gunsnroses|sweetchildomine":{"ar":"Guns N' Roses","ti":"Sweet Child O' Mine","al":"Appetite For Destruction","yr":"1987","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":125},"kaleo|waydownwego":{"ar":"KALEO","ti":"Way down We Go","al":"A/B","yr":"2016","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":163},"liquido|narcotic":{"ar":"Liquido","ti":"Narcotic - Radio Edit","al":"Narcotic","yr":"1998","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":102},"u2|withorwithoutyou":{"ar":"U2","ti":"With Or Without You","al":"The Joshua Tree (Super Deluxe)","yr":"1987","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":110},"pixies|whereismymind":{"ar":"Pixies","ti":"Where Is My Mind?","al":"Death to the Pixies","yr":"1997","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":81},"jaydanwolf|smellsliketeenspirit":{"ar":"Jaydan Wolf","ti":"Smells Like Teen Spirit","al":"Smells Like Teen Spirit","yr":"2022","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":126},"djfluke|sevennationarmy":{"ar":"DJ Fluke","ti":"Seven Nation Army","al":"Seven Nation Army","yr":"2021","pl":["Titres likés","NOAH_"],"st":["Électro, Dance & Pop"],"mo":["Festif & Sing-Along"],"bp":126},"acdc|realize":{"ar":"AC-DC","ti":"Realize","al":"POWER UP","yr":"2020","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":126},"evanescence|bringmetolife":{"ar":"Evanescence","ti":"Bring Me To Life","al":"Fallen","yr":"2003","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":95},"nickelback|howyouremindme":{"ar":"Nickelback","ti":"How You Remind Me","al":"Silver Side Up","yr":"2001","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":172},"triyann|lajumentdemichao":{"ar":"Tri Yann","ti":"La Jument De Michao","al":"La Decouverte Ou L'Ignorance","yr":"1976","pl":["Titres likés","NOAH_","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":106},"acdc|moneytalks":{"ar":"AC-DC","ti":"Moneytalks - Live - 1991","al":"Live","yr":"1992","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":122},"acdc|youshookmeallnightlong":{"ar":"AC-DC","ti":"You Shook Me All Night Long - Live at River Plate Stadium, Buenos Aires, Argentina - December 2009","al":"Live at River Plate","yr":"2012","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":130},"acdc|thunderstruck":{"ar":"AC-DC","ti":"Thunderstruck - Live - 1991","al":"Live","yr":"1992","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":135},"acdc|shotdowninflames":{"ar":"AC-DC","ti":"Shot Down in Flames - Live at the Pavillion de Paris, Paris, France - December 1979","al":"Bonfire","yr":"1997","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":138},"daftpunk|veridisquo":{"ar":"Daft Punk","ti":"Veridis Quo","al":"Discovery","yr":"2001","pl":["Titres likés","NOAH_"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":107},"daftpunk|getlucky":{"ar":"Daft Punk","ti":"Get Lucky (Radio Edit) [feat. Pharrell Williams and Nile Rodgers]","al":"Get Lucky (Radio Edit) [feat. Pharrell Williams and Nile Rodgers]","yr":"2013","pl":["Titres likés"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":116},"metallica|hardwired":{"ar":"Metallica","ti":"Hardwired","al":"Hardwired…To Self-Destruct (Deluxe)","yr":"2016","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":186},"blendedbrew|electrifiedloser":{"ar":"Blended Brew","ti":"Electrified Loser","al":"Shove It Down","yr":"2020","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":130},"quietriot|cumonfeelthenoize":{"ar":"Quiet Riot","ti":"Cum on Feel the Noize","al":"Metal Health","yr":"1983","pl":["Titres likés"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":145},"maneskin|beggin":{"ar":"Måneskin","ti":"Beggin'","al":"Chosen","yr":"2017","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":134},"paparoach|lastresort":{"ar":"Papa Roach","ti":"Last Resort","al":"Infest","yr":"2000","pl":["Titres likés"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":91},"acdc|dirtydeedsdonedirtcheap":{"ar":"AC-DC","ti":"Dirty Deeds Done Dirt Cheap","al":"Dirty Deeds Done Dirt Cheap","yr":"1976","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":136},"gunsnroses|mrbrownstone":{"ar":"Guns N' Roses","ti":"Mr. Brownstone","al":"Appetite For Destruction","yr":"1987","pl":["Titres likés"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":106},"gunsnroses|shadowofyourlove":{"ar":"Guns N' Roses","ti":"Shadow Of Your Love","al":"Shadow Of Your Love","yr":"2018","pl":["Titres likés"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":112},"gunsnroses|paradisecity":{"ar":"Guns N' Roses","ti":"Paradise City","al":"Appetite For Destruction","yr":"1987","pl":["Titres likés"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":100},"theanimals|houseoftherisingsun":{"ar":"The Animals","ti":"House of the Rising Sun","al":"The Singles Plus","yr":"2003","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":117},"acdc|tnt":{"ar":"AC-DC","ti":"T.N.T.","al":"High Voltage","yr":"1976","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":126},"redhotchilipeppers|californication":{"ar":"Red Hot Chili Peppers","ti":"Californication","al":"Californication (Deluxe Edition)","yr":"1999","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":96},"gunsnroses|knockinonheavensdoor":{"ar":"Guns N' Roses","ti":"Knockin' On Heaven's Door","al":"Use Your Illusion II","yr":"1991","pl":["Titres likés"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":132},"gunsnroses|youcouldbemine":{"ar":"Guns N' Roses","ti":"You Could Be Mine","al":"Use Your Illusion II","yr":"1991","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":151},"teddyswims|losecontrol":{"ar":"Teddy Swims","ti":"Lose Control","al":"Lose Control","yr":"2023","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":160},"nirvana|smellsliketeenspirit":{"ar":"Nirvana","ti":"Smells Like Teen Spirit","al":"Nevermind (Remastered)","yr":"1991","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":117},"acdc|shoottothrill":{"ar":"AC-DC","ti":"Shoot to Thrill","al":"Iron Man 2","yr":"2010","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":141},"blacksabbath|paranoid2009":{"ar":"Black Sabbath","ti":"Paranoid - 2009 Remaster","al":"Paranoid","yr":"1970","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Posé, Épique & Nocturne"],"bp":163},"peggygou|nanana":{"ar":"Peggy Gou","ti":"(It Goes Like) Nanana - Edit","al":"(It Goes Like) Nanana [Edit]","yr":"2023","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":130},"acdc|ifyouwantblood":{"ar":"AC-DC","ti":"If You Want Blood (You've Got It)","al":"Highway to Hell","yr":"1979","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":141},"shakaponk|impicky":{"ar":"Shaka Ponk","ti":"I'm Picky","al":"The Geeks and the Jerkin' Socks","yr":"2011","pl":["Titres likés"],"st":["Rock & Classiques"],"mo":["Festif & Sing-Along"],"bp":115},"systemofadown|chopsuey":{"ar":"System Of A Down","ti":"Chop Suey!","al":"Toxicity","yr":"2001","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":127},"metallica|masterofpuppets":{"ar":"Metallica","ti":"Master Of Puppets","al":"Master Of Puppets (Remastered)","yr":"1986","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Riffs Lourds & Adrénaline"],"bp":105},"redhotchilipeppers|otherside":{"ar":"Red Hot Chili Peppers","ti":"Otherside","al":"Californication (Deluxe Edition)","yr":"1999","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":123},"lesramoneursdemenhirs|dansgwadek1":{"ar":"Les Ramoneurs de Menhirs","ti":"Dañs Gwadek 1","al":"Dañs an diaoul","yr":"2007","pl":["Titres likés"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":167},"matmatah|lesmoutons":{"ar":"Matmatah","ti":"Les moutons","al":"La Ouache","yr":"1998","pl":["Titres likés","NOAH_","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":165},"matmatah|lambeandro":{"ar":"Matmatah","ti":"Lambé An Dro","al":"La Ouache","yr":"1998","pl":["Titres likés","NOAH_","Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":120},"direstraits|moneyfornothing":{"ar":"Dire Straits","ti":"Money For Nothing","al":"Brothers In Arms - 20th Anniversary Edition","yr":"1985","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":134},"dio|holydiver":{"ar":"Dio","ti":"Holy Diver","al":"Holy Diver","yr":"1983","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Riffs Lourds & Adrénaline","Posé, Épique & Nocturne"],"bp":92},"lesramoneursdemenhirs|menezdaou":{"ar":"Les Ramoneurs de Menhirs","ti":"Menez daou","al":"Amzer an dispac'h !","yr":"2010","pl":["Titres likés","NOAH_"],"st":["Breton & Celtique"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":177},"bestcasescenario|tothestars":{"ar":"Best Case Scenario","ti":"To The Stars","al":"To The Stars","yr":"2023","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":89},"metallica|forwhomthebelltolls":{"ar":"Metallica","ti":"For Whom The Bell Tolls - Remastered","al":"Ride The Lightning (Remastered)","yr":"1984","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":118},"derekandthedominos|layla":{"ar":"Derek & The Dominos","ti":"Layla","al":"Layla And Other Assorted Love Songs (Remastered 2010)","yr":"1970","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":116},"metallica|whiskeyinthejar":{"ar":"Metallica","ti":"Whiskey In The Jar","al":"Garage Inc.","yr":"1998","pl":["Titres likés","NOAH_"],"st":["Metal & Hard Rock","Rock & Classiques"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":133},"otomeroad|whatcanido":{"ar":"Otome Road","ti":"What Can I Do","al":"What Can I Do","yr":"2023","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Posé, Épique & Nocturne"],"bp":92},"acdc|hellsbells":{"ar":"AC-DC","ti":"Hells Bells","al":"Back In Black","yr":"1980","pl":["Titres likés","NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":107},"daftpunk|onemoretime":{"ar":"Daft Punk","ti":"One More Time","al":"Discovery","yr":"2001","pl":["NOAH_"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":123},"soundoflegend|moonlightshadow":{"ar":"Sound Of Legend","ti":"Moonlight Shadow","al":"Moonlight Shadow","yr":"2024","pl":["NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":140},"rammstein|keinelust":{"ar":"Rammstein","ti":"Keine Lust - Live","al":"Paris (Live)","yr":"2017","pl":["NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":138},"rammstein|mutter":{"ar":"Rammstein","ti":"Mutter - Live","al":"Paris (Live)","yr":"2017","pl":["NOAH_"],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":116},"rammstein|engel":{"ar":"Rammstein","ti":"Engel - Live","al":"Paris (Live)","yr":"2017","pl":["NOAH_"],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline"],"bp":93},"acdc|thatsthewayiwannarocknroll":{"ar":"AC-DC","ti":"That's the Way I Wanna Rock 'N' Roll","al":"Blow Up Your Video","yr":"1988","pl":["NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":158},"linkinpark|somewhereibelong":{"ar":"Linkin Park","ti":"Somewhere I Belong","al":"Meteora (Bonus Edition)","yr":"2003","pl":["NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Riffs Lourds & Adrénaline"],"bp":162},"acdc|forthoseabouttorock":{"ar":"AC-DC","ti":"For Those About to Rock (We Salute You)","al":"For Those About to Rock (We Salute You)","yr":"1981","pl":["NOAH_"],"st":["Rock & Classiques"],"mo":["Énergie Max & Sport"],"bp":134},"bonjovi|yougiveloveabadname":{"ar":"Bon Jovi","ti":"You Give Love A Bad Name","al":"Slippery When Wet (Deluxe Edition)","yr":"1986","pl":["NOAH_"],"st":["Metal & Hard Rock"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":123},"soldatlouis|durhumdesfemmes":{"ar":"Soldat Louis","ti":"Du rhum des femmes","al":"Itinéraires 1988-2006 (Le meilleur de Soldat Louis en 30 chansons)","yr":"2006","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":130},"gregoire|toimoi":{"ar":"Grégoire","ti":"Toi + Moi","al":"Toi + Moi","yr":"2008","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":130},"renaud|mistralgagnant":{"ar":"Renaud","ti":"Mistral gagnant","al":"Mistral gagnant","yr":"2010","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":83},"renaud|docteurrenaudmisterrenard":{"ar":"Renaud","ti":"Docteur Renaud, Mister Renard","al":"Boucan d'enfer","yr":"2002","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":120},"renaud|dansmonhlm":{"ar":"Renaud","ti":"Dans mon H.L.M.","al":"Marche A L'Ombre (Remastered)","yr":"1980","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":119},"johnnyhallyday|lenvie":{"ar":"Johnny Hallyday","ti":"L'envie","al":"Gang","yr":"1986","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":121},"mickaelmiro|lhorlogetourne":{"ar":"Mickael Miro","ti":"L'horloge tourne","al":"Juste Comme Ça","yr":"2011","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":116},"johnnyhallyday|jetepromets":{"ar":"Johnny Hallyday","ti":"Je te promets","al":"Gang","yr":"1986","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":113},"renaud|manhattankaboul":{"ar":"Renaud","ti":"Manhattan-Kaboul","al":"Boucan d'enfer","yr":"2002","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":105},"johnnyhallyday|marie":{"ar":"Johnny Hallyday","ti":"Marie","al":"A La Vie A La Mort - 1","yr":"2002","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":207},"indochine|jaidemandealalune":{"ar":"Indochine","ti":"J'ai demandé à la lune","al":"Paradize","yr":"2002","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":110},"manau|latribudedana":{"ar":"Manau","ti":"La tribu de Dana","al":"Panique Celtique","yr":"1998","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":94},"calogero|facealamer":{"ar":"Calogero","ti":"Face à la mer","al":"Calog3ro","yr":"2004","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":186},"sebastienpatoche|latourneedupatron":{"ar":"Sébastien Patoche","ti":"La tournée du patron","al":"J'emmerde les bobos !","yr":"2013","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":156},"soldatlouis|justeunegigueendo":{"ar":"Soldat Louis","ti":"Juste une gigue en do","al":"Pavillon noir","yr":"1990","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":150},"lesmarinsdiroise|amsterdam":{"ar":"Les Marins D'Iroise","ti":"Amsterdam","al":"Les Marins D'Iroise","yr":"2011","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":79},"triyann|lesprisonsdenantes":{"ar":"Tri Yann","ti":"Les prisons de Nantes","al":"Le Meilleur De Tri Yann","yr":"1996","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":161},"soldatlouis|filsdelorient":{"ar":"Soldat Louis","ti":"Fils de Lorient","al":"Kingdom Tavern","yr":"2012","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":90},"soldatlouis|tirerdescaisses":{"ar":"Soldat Louis","ti":"Tirer des caisses","al":"Première bordée","yr":"1988","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":149},"renaud|laissebeton2013":{"ar":"Renaud","ti":"Laisse béton - 2013 Remaster","al":"Place De Ma Mob (2013 Remaster)","yr":"1977","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":138},"renaud|toujoursdebout":{"ar":"Renaud","ti":"Toujours debout","al":"Renaud (Deluxe Version)","yr":"2016","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":139},"matmatah|anterouacheouache":{"ar":"Matmatah","ti":"Anter-ouache / Ouache","al":"La Ouache","yr":"1998","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":146},"telephone|argenttropcher":{"ar":"Téléphone","ti":"Argent trop cher","al":"La Totale","yr":"2006","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":139},"triyann|lelouplerenardlajumentdemichaud":{"ar":"Tri Yann","ti":"Le loup, le renard, la jument de Michaud","al":"Tri Yann Trente ans au Zénith (Live)","yr":"2012","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":112},"tryo|desolepourhiersoir":{"ar":"Tryo","ti":"Désolé pour hier soir","al":"Grain de sable","yr":"2003","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along"],"bp":99},"louiseattaque|toninvitation":{"ar":"Louise Attaque","ti":"Ton invitation","al":"Louise Attaque","yr":"1997","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":98},"maskhagazh|mahoreggaepower":{"ar":"Mask Ha Gazh","ti":"Maho Reggae Power (Radio Edit)","al":"Sources","yr":"2007","pl":["Les classiques"],"st":["Breton & Celtique"],"mo":["Festif & Sing-Along"],"bp":75},"wazoo|lamanivelle":{"ar":"Wazoo","ti":"La manivelle","al":"Les Forains","yr":"2013","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":134},"kyo|dernieredanse":{"ar":"Kyo","ti":"Dernière danse","al":"Le chemin","yr":"2003","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":172},"gaetanroussel|helpmyself":{"ar":"Gaëtan Roussel","ti":"Help Myself (Nous Ne Faisons Que Passer)","al":"Ginger","yr":"2010","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":131},"alizee|moilolita":{"ar":"Alizée","ti":"Moi... Lolita","al":"Gourmandises","yr":"2000","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport"],"bp":108},"kyo|lechemin":{"ar":"Kyo","ti":"Le chemin (feat. Sita)","al":"Le chemin","yr":"2003","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along"],"bp":160},"gregorylemarchal|ecrislhistoire":{"ar":"Grégory Lemarchal","ti":"Écris l'histoire","al":"Je deviens moi","yr":"2006","pl":["Les classiques"],"st":["Chanson & Pop FR"],"mo":["Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":100},"soldatlouis|gigueendo":{"ar":"Soldat Louis","ti":"Gigue en do","al":"Itinéraires 1988-2006 (Le meilleur de Soldat Louis en 30 chansons)","yr":"2006","pl":["Les classiques"],"st":["Breton & Celtique","Chanson & Pop FR"],"mo":["Énergie Max & Sport","Festif & Sing-Along","Posé, Épique & Nocturne"],"bp":148},"avengedsevenfold|welcometothefamily":{"ar":"Avenged Sevenfold","ti":"Welcome To The Family","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline","Énergie Max & Sport"],"bp":140},"avengedsevenfold|dangerline":{"ar":"Avenged Sevenfold","ti":"Danger Line","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline","Énergie Max & Sport"],"bp":140},"avengedsevenfold|buriedalive":{"ar":"Avenged Sevenfold","ti":"Buried Alive","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline","Énergie Max & Sport"],"bp":140},"avengedsevenfold|sofaraway":{"ar":"Avenged Sevenfold","ti":"So Faraway","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":95},"avengedsevenfold|godhatesus":{"ar":"Avenged Sevenfold","ti":"God Hates Us","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Riffs Lourds & Adrénaline","Énergie Max & Sport"],"bp":140},"avengedsevenfold|victim":{"ar":"Avenged Sevenfold","ti":"Victim","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":95},"avengedsevenfold|tonighttheworlddies":{"ar":"Avenged Sevenfold","ti":"Tonight The World Dies","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":95},"avengedsevenfold|fiction":{"ar":"Avenged Sevenfold","ti":"Fiction","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":95},"avengedsevenfold|saveme":{"ar":"Avenged Sevenfold","ti":"Save Me","al":"Nightmare","yr":"2010","pl":[],"st":["Metal & Hard Rock"],"mo":["Posé, Épique & Nocturne"],"bp":95}};
+
+const PLAYLIST_DEFS = [
+  { id: "ALL", label: "Toutes les musiques", icon: "🎶" },
+  { id: "Titres likés", label: "Titres likés", icon: "💚" },
+  { id: "NOAH_", label: "NOAH_", icon: "🔥" },
+  { id: "Les classiques", label: "Les classiques", icon: "🏛️" },
+  { id: "BONUS", label: "Hors Spotify / Albums CD", icon: "💿" }
+];
+
+const STYLE_DEFS = [
+  { id: "Metal & Hard Rock", label: "Metal & Hard Rock", icon: "🤘" },
+  { id: "Rock & Classiques", label: "Rock & Classiques", icon: "🎸" },
+  { id: "Breton & Celtique", label: "Breton & Celtique", icon: "🏴" },
+  { id: "Chanson & Pop FR", label: "Chanson & Pop FR", icon: "🇫🇷" },
+  { id: "Électro, Dance & Pop", label: "Électro, Dance & Pop", icon: "🎧" }
+];
+
+const MOOD_DEFS = [
+  { id: "Énergie Max & Sport", label: "Énergie Max & Sport", icon: "⚡" },
+  { id: "Festif & Sing-Along", label: "Festif & Sing-Along", icon: "🍻" },
+  { id: "Riffs Lourds & Adrénaline", label: "Riffs Lourds & Adrénaline", icon: "🔥" },
+  { id: "Posé, Épique & Nocturne", label: "Posé, Épique & Nocturne", icon: "🌙" }
+];
+
+const CELTIC_FALLBACK = new Set(["soldatlouis","lesramoneursdemenhirs","matmatah","triyann","nolwennleroy","manau","alanstivell","maskhagazh","strollad","lesmarinsdiroise","denezprigent"]);
+const METAL_FALLBACK = new Set(["avengedsevenfold","metallica","systemofadown","linkinpark","rammstein","gojira","blacksabbath","ironmaiden","judaspriest","dio","airbourne","ultravomit","ozzyosbourne","megadeth","trivium","powerwolf","sabaton","korn","drowningpool","slipknot","disturbed","evanescence","ghost"]);
+const FR_FALLBACK = new Set(["jeanjacquesgoldman","renaud","johnnyhallyday","michelsardou","danielbalavoine","franciscabrel","calogero","kyo","zaz","hoshi","superbus","images","debutdesoiree","partenaireparticulier","indila","gregoire","wazoo","louiseattaque","tryo","trust","indochine","telephone"]);
+const AUDIO_EXTS = new Set([".mp3", ".m4a", ".flac", ".wav", ".ogg", ".wma", ".aac"]);
+
+let allTracks = [];
+let filteredTracks = [];
+let playQueue = [];
+let queueIndex = -1;
+let currentTrackId = null;
+let currentCoverUrl = null;
+let currentAudioBlobUrl = null;
+let driveAccessToken = null;
+let tokenClient = null;
+
+let activeNav = { type: "playlist", value: "ALL" };
+let selectedArtist = "ALL";
+let searchQuery = "";
+let isShuffle = false;
+let repeatMode = 0;
+
+const audio = document.getElementById("audioPlayer");
+audio.volume = 0.85;
+
+function setStatus(msg, isError = false) {
+  const el = document.getElementById("driveStatus");
+  el.style.color = isError ? "#fca5a5" : "#93c5fd";
+  el.textContent = msg;
+}
+
+function normKey(s) {
+  if (!s) return "";
+  return s.toString().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[\(\[\{].*?[\)\]\}]/g, " ")
+    .replace(/\b(live|remaster|remastered|version|radio edit|edit|original|mix|explicit|feat|ft)\b.*/g, " ")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function cleanArtistName(raw) {
+  const a = (raw || "").trim();
+  const na = normKey(a);
+  const map = {
+    "acdc": "AC-DC",
+    "brucespringtenn": "Bruce Springsteen",
+    "brucespringsteen": "Bruce Springsteen",
+    "gunsnroses": "Guns N' Roses",
+    "avengedsevenfold": "Avenged Sevenfold",
+    "dropkickmurphys": "Dropkick Murphys",
+    "linkinpark": "Linkin Park",
+    "systemofadown": "System Of A Down",
+    "theoffspring": "The Offspring",
+    "blacksabbath": "Black Sabbath",
+    "ultravomit": "Ultra Vomit",
+    "pinkfloyd": "Pink Floyd",
+    "soldatlouis": "Soldat Louis",
+    "lesramoneursdemenhirs": "Les Ramoneurs de Menhirs",
+    "jeanjacquesgoldman": "Jean-Jacques Goldman",
+    "johnnyhallyday": "Johnny Hallyday",
+    "michelsardou": "Michel Sardou",
+    "direstraits": "Dire Straits",
+    "ledzeppelin": "Led Zeppelin",
+    "ironmaiden": "Iron Maiden",
+    "judaspriest": "Judas Priest",
+    "ozzyosbourne": "Ozzy Osbourne",
+    "redhotchilipeppers": "Red Hot Chili Peppers",
+    "foofighters": "Foo Fighters",
+    "bonjovi": "Bon Jovi",
+    "depechemode": "Depeche Mode",
+    "daftpunk": "Daft Punk"
+  };
+  return map[na] || a || "Artiste inconnu";
+}
+
+function enrichTrackMetadata(rawName, folderArtist, extraProps) {
+  const dotIdx = rawName.lastIndexOf(".");
+  const base = dotIdx > 0 ? rawName.substring(0, dotIdx) : rawName;
+
+  let year = "";
+  let cleanBase = base.replace(/\s*\(\d+\)\s*$/, "");
+  const ym = cleanBase.match(/\s+\-\s+(19[5-9]\d|20[0-2]\d)\s*$/);
+  if (ym) {
+    year = ym[1];
+    cleanBase = cleanBase.substring(0, ym.index).trim();
+  }
+
+  let artist = "";
+  let title = "";
+  const sepIdx = cleanBase.indexOf(" - ");
+  if (sepIdx > 0) {
+    artist = cleanBase.substring(0, sepIdx).trim();
+    title = cleanBase.substring(sepIdx + 3).trim();
+  } else {
+    artist = (folderArtist && folderArtist.toLowerCase() !== "musique noah") ? folderArtist : "Divers";
+    title = cleanBase.replace(/^\d{1,3}\s*[\-\._]?\s*/, "").trim();
+  }
+
+  artist = cleanArtistName(artist);
+  if (!title) title = base;
+
+  const key = `${normKey(artist)}|${normKey(title)}`;
+  const db = SPOTIFY_DB[key];
+
+  let playlists = [];
+  let styles = [];
+  let moods = [];
+  let album = "";
+  let bpm = 0;
+
+  if (db) {
+    artist = db.ar;
+    title = db.ti;
+    album = db.al || "";
+    if (!year && db.yr) year = db.yr;
+    playlists = db.pl || [];
+    styles = db.st || ["Rock & Classiques"];
+    moods = db.mo || ["Énergie Max & Sport"];
+    bpm = db.bp || 0;
+  } else {
+    const na = normKey(artist);
+    if (CELTIC_FALLBACK.has(na)) styles.push("Breton & Celtique");
+    else if (METAL_FALLBACK.has(na)) styles.push("Metal & Hard Rock");
+    else if (FR_FALLBACK.has(na)) styles.push("Chanson & Pop FR");
+    else styles.push("Rock & Classiques");
+
+    if (styles.includes("Breton & Celtique") || styles.includes("Chanson & Pop FR")) {
+      moods.push("Festif & Sing-Along");
+    } else if (styles.includes("Metal & Hard Rock")) {
+      moods.push("Riffs Lourds & Adrénaline", "Énergie Max & Sport");
+    } else {
+      moods.push("Énergie Max & Sport");
+    }
+  }
+
+  return Object.assign({
+    id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2),
+    title,
+    artist,
+    album,
+    year,
+    playlists,
+    styles,
+    moods,
+    bpm
+  }, extraProps);
+}
+
+function buildLocalTrackObject(fileOrRelPath, isManifest) {
+  const relPath = isManifest ? fileOrRelPath : (fileOrRelPath.webkitRelativePath || fileOrRelPath.name);
+  const parts = relPath.split("/").filter(Boolean);
+  const fullName = parts[parts.length - 1];
+  const folderArtist = parts.length >= 2 ? parts[parts.length - 2] : "";
+  const encodedRelUrl = isManifest
+    ? "./" + relPath.split("/").map(encodeURIComponent).join("/")
+    : null;
+
+  return enrichTrackMetadata(fullName, folderArtist, {
+    sourceType: "local",
+    file: isManifest ? null : fileOrRelPath,
+    url: encodedRelUrl,
+    driveFileId: null
+  });
+}
+
+function finalizeTrackList(tracks) {
+  if (!tracks || tracks.length === 0) {
+    setStatus("Aucun fichier audio (.mp3, .m4a, .flac, .wav) trouvé.", true);
+    return;
+  }
+  allTracks.forEach(t => { if (t.file && t.url) URL.revokeObjectURL(t.url); });
+  allTracks = tracks;
+  allTracks.sort((a, b) => a.artist.localeCompare(b.artist, 'fr') || a.title.localeCompare(b.title, 'fr'));
+
+  document.getElementById("dropzoneContainer").style.display = "none";
+  document.getElementById("trackListWrap").style.display = "block";
+  document.getElementById("toolbarActions").style.display = "flex";
+  document.getElementById("btnGlobalShuffle").disabled = false;
+
+  populateArtistDropdown();
+  renderSidebarCounts();
+  applyFilters();
+}
+
+function handleFiles(fileList) {
+  const validFiles = Array.from(fileList).filter(f => {
+    const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
+    return AUDIO_EXTS.has(ext);
+  });
+  finalizeTrackList(validFiles.map(f => buildLocalTrackObject(f, false)));
+}
+
+// --- GOOGLE DRIVE API ---
+async function driveFetchJson(url) {
+  const resp = await fetch(url, {
+    headers: { "Authorization": `Bearer ${driveAccessToken}` }
+  });
+  if (resp.status === 401) {
+    throw new Error("SESSION_EXPIRED");
+  }
+  if (!resp.ok) {
+    throw new Error(`Erreur Google Drive (${resp.status})`);
+  }
+  return await resp.json();
+}
+
+async function listAllDriveChildren(folderIds) {
+  const allItems = [];
+  // Requête par lots de 25 dossiers parents pour minimiser les appels API
+  for (let i = 0; i < folderIds.length; i += 25) {
+    const chunk = folderIds.slice(i, i + 25);
+    const parentQuery = chunk.map(id => `'${id}' in parents`).join(" or ");
+    let pageToken = "";
+    do {
+      const q = encodeURIComponent(`(${parentQuery}) and trashed = false`);
+      const fields = encodeURIComponent("nextPageToken, files(id, name, mimeType, parents)");
+      const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=1000${pageToken ? `&pageToken=${pageToken}` : ""}`;
+      const data = await driveFetchJson(url);
+      if (data.files) allItems.push(...data.files);
+      pageToken = data.nextPageToken || "";
+    } while (pageToken);
+  }
+  return allItems;
+}
+
+async function scanGoogleDriveMusic() {
+  const folderName = (document.getElementById("folderNameInput").value || "MUSIQUE NOAH").trim();
+  localStorage.setItem("noah_gdrive_folder", folderName);
+  setStatus(`Recherche du dossier "${folderName}" sur ton Google Drive...`);
+
+  const escapedName = folderName.replace(/'/g, "\\'");
+  const qRoot = encodeURIComponent(`name = '${escapedName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+  const rootData = await driveFetchJson(`https://www.googleapis.com/drive/v3/files?q=${qRoot}&fields=files(id,name)&pageSize=10`);
+
+  if (!rootData.files || rootData.files.length === 0) {
+    setStatus(`Dossier "${folderName}" introuvable sur ton Google Drive. Vérifie son nom exact.`, true);
+    return;
+  }
+
+  const rootFolder = rootData.files[0];
+  const folderNamesById = {};
+  folderNamesById[rootFolder.id] = rootFolder.name;
+
+  let currentLevelIds = [rootFolder.id];
+  const audioFiles = [];
+  let depth = 0;
+
+  while (currentLevelIds.length > 0 && depth < 5) {
+    setStatus(`Scan des sous-dossiers Google Drive (niveau ${depth + 1}, ${audioFiles.length} titres trouvés)...`);
+    const children = await listAllDriveChildren(currentLevelIds);
+    const nextLevelIds = [];
+
+    for (const item of children) {
+      if (item.mimeType === "application/vnd.google-apps.folder") {
+        folderNamesById[item.id] = item.name;
+        nextLevelIds.push(item.id);
+      } else {
+        const dotIdx = item.name.lastIndexOf(".");
+        const ext = dotIdx >= 0 ? item.name.slice(dotIdx).toLowerCase() : "";
+        if (AUDIO_EXTS.has(ext) || (item.mimeType && item.mimeType.startsWith("audio/"))) {
+          const parentId = (item.parents && item.parents[0]) || rootFolder.id;
+          const parentName = folderNamesById[parentId] || "";
+          audioFiles.push(enrichTrackMetadata(item.name, parentName, {
+            sourceType: "gdrive",
+            file: null,
+            url: null,
+            driveFileId: item.id
+          }));
+        }
+      }
+    }
+    currentLevelIds = nextLevelIds;
+    depth++;
+  }
+
+  setStatus(`${audioFiles.length} titres chargés depuis Google Drive !`);
+  finalizeTrackList(audioFiles);
+}
+
+function startGoogleDriveAuth() {
+  const clientId = (document.getElementById("clientIdInput").value || DEFAULT_GOOGLE_CLIENT_ID).trim();
+  if (!clientId) {
+    setStatus("Colle d'abord ton ID Client Google OAuth dans le champ ci-dessus.", true);
+    document.getElementById("clientIdInput").focus();
+    return;
+  }
+  localStorage.setItem("noah_gdrive_client_id", clientId);
+
+  if (!window.google || !google.accounts || !google.accounts.oauth2) {
+    setStatus("Chargement des services Google en cours, réessaie dans 2 secondes...", true);
+    return;
+  }
+
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: "https://www.googleapis.com/auth/drive.readonly",
+    callback: async (tokenResponse) => {
+      if (tokenResponse && tokenResponse.access_token) {
+        driveAccessToken = tokenResponse.access_token;
+        try {
+          await scanGoogleDriveMusic();
+        } catch (err) {
+          setStatus("Erreur lors de la lecture de Google Drive : " + err.message, true);
+        }
+      } else {
+        setStatus("Connexion Google annulée ou refusée.", true);
+      }
+    }
+  });
+
+  tokenClient.requestAccessToken({ prompt: driveAccessToken ? "" : "consent" });
+}
+
+// --- UI & FILTERING ---
+function populateArtistDropdown() {
+  const counts = {};
+  allTracks.forEach(t => { counts[t.artist] = (counts[t.artist] || 0) + 1; });
+  const artists = Object.keys(counts).sort((a, b) => a.localeCompare(b, 'fr'));
+
+  const sel = document.getElementById("artistFilter");
+  sel.innerHTML = `<option value="ALL">🎤 Tous les artistes (${artists.length})</option>`;
+  artists.forEach(ar => {
+    const opt = document.createElement("option");
+    opt.value = ar;
+    opt.textContent = `${ar} (${counts[ar]})`;
+    sel.appendChild(opt);
+  });
+}
+
+function renderSidebarCounts() {
+  const navPl = document.getElementById("navPlaylists");
+  navPl.innerHTML = "";
+  PLAYLIST_DEFS.forEach(p => {
+    let cnt = 0;
+    if (p.id === "ALL") cnt = allTracks.length;
+    else if (p.id === "BONUS") cnt = allTracks.filter(t => t.playlists.length === 0).length;
+    else cnt = allTracks.filter(t => t.playlists.includes(p.id)).length;
+
+    const div = document.createElement("div");
+    div.className = "nav-item" + (activeNav.type === "playlist" && activeNav.value === p.id ? " active" : "");
+    div.innerHTML = `<span>${p.icon} ${p.label}</span><span class="nav-count">${cnt}</span>`;
+    div.onclick = () => {
+      activeNav = { type: "playlist", value: p.id };
+      selectedArtist = "ALL";
+      document.getElementById("artistFilter").value = "ALL";
+      renderSidebarCounts();
+      applyFilters();
+    };
+    navPl.appendChild(div);
+  });
+
+  const navSt = document.getElementById("navStyles");
+  navSt.innerHTML = "";
+  STYLE_DEFS.forEach(s => {
+    const cnt = allTracks.filter(t => t.styles.includes(s.id)).length;
+    const div = document.createElement("div");
+    div.className = "nav-item" + (activeNav.type === "style" && activeNav.value === s.id ? " active" : "");
+    div.innerHTML = `<span>${s.icon} ${s.label}</span><span class="nav-count">${cnt}</span>`;
+    div.onclick = () => {
+      activeNav = { type: "style", value: s.id };
+      selectedArtist = "ALL";
+      document.getElementById("artistFilter").value = "ALL";
+      renderSidebarCounts();
+      applyFilters();
+    };
+    navSt.appendChild(div);
+  });
+
+  const navMo = document.getElementById("navMoods");
+  navMo.innerHTML = "";
+  MOOD_DEFS.forEach(m => {
+    const cnt = allTracks.filter(t => t.moods.includes(m.id)).length;
+    const div = document.createElement("div");
+    div.className = "nav-item" + (activeNav.type === "mood" && activeNav.value === m.id ? " active" : "");
+    div.innerHTML = `<span>${m.icon} ${m.label}</span><span class="nav-count">${cnt}</span>`;
+    div.onclick = () => {
+      activeNav = { type: "mood", value: m.id };
+      selectedArtist = "ALL";
+      document.getElementById("artistFilter").value = "ALL";
+      renderSidebarCounts();
+      applyFilters();
+    };
+    navMo.appendChild(div);
+  });
+}
+
+function applyFilters() {
+  let list = allTracks;
+  let heading = "Toutes les musiques";
+
+  if (activeNav.type === "playlist") {
+    if (activeNav.value === "ALL") {
+      heading = "Toutes les musiques";
+    } else if (activeNav.value === "BONUS") {
+      list = list.filter(t => t.playlists.length === 0);
+      heading = "💿 Hors Spotify / Albums CD";
+    } else {
+      list = list.filter(t => t.playlists.includes(activeNav.value));
+      heading = `🎧 Playlist Spotify : ${activeNav.value}`;
+    }
+  } else if (activeNav.type === "style") {
+    list = list.filter(t => t.styles.includes(activeNav.value));
+    heading = `🎸 Style : ${activeNav.value}`;
+  } else if (activeNav.type === "mood") {
+    list = list.filter(t => t.moods.includes(activeNav.value));
+    heading = `⚡ Humeur : ${activeNav.value}`;
+  }
+
+  if (selectedArtist !== "ALL") {
+    list = list.filter(t => t.artist === selectedArtist);
+    heading = `🎤 ${selectedArtist}`;
+  }
+
+  if (searchQuery.trim() !== "") {
+    const q = normKey(searchQuery);
+    list = list.filter(t =>
+      normKey(t.title).includes(q) ||
+      normKey(t.artist).includes(q) ||
+      normKey(t.album).includes(q)
+    );
+  }
+
+  filteredTracks = list;
+  document.getElementById("viewTitle").textContent = heading;
+  const srcLabel = (allTracks[0] && allTracks[0].sourceType === "gdrive") ? "Google Drive" : "local";
+  document.getElementById("viewSubtitle").textContent = `${filteredTracks.length} titre(s) — Source : ${srcLabel}`;
+  renderTrackTable();
+}
+
+function renderTrackTable() {
+  const tbody = document.getElementById("trackTableBody");
+  tbody.innerHTML = "";
+
+  const frag = document.createDocumentFragment();
+  filteredTracks.forEach((tr, idx) => {
+    const row = document.createElement("tr");
+    if (tr.id === currentTrackId) row.classList.add("playing");
+
+    const subParts = [];
+    if (tr.album) subParts.push(tr.album);
+    if (tr.year) subParts.push(tr.year);
+
+    const plHtml = tr.playlists.length > 0
+      ? tr.playlists.map(p => `<span class="tag-pill pill-pl">${p}</span>`).join("")
+      : `<span class="tag-pill pill-bonus">Local / CD</span>`;
+
+    const stHtml = tr.styles.map(s => `<span class="tag-pill pill-st">${s}</span>`).join("");
+    const moHtml = tr.moods.slice(0, 1).map(m => `<span class="tag-pill pill-mo">${m}</span>`).join("");
+
+    row.innerHTML = `
+      <td class="col-idx">${tr.id === currentTrackId ? "🔊" : idx + 1}</td>
+      <td>
+        <div class="track-title">${escapeHtml(tr.title)}</div>
+        <div class="track-sub">${escapeHtml(subParts.join(" • "))}</div>
+      </td>
+      <td>${escapeHtml(tr.artist)}</td>
+      <td>${plHtml}</td>
+      <td>${stHtml}${moHtml}</td>
+    `;
+
+    row.onclick = () => startQueueFromList(filteredTracks, idx, isShuffle);
+    frag.appendChild(row);
+  });
+
+  tbody.appendChild(frag);
+}
+
+function escapeHtml(str) {
+  return (str || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function startQueueFromList(list, startIndex, shuffleFirst) {
+  if (!list || list.length === 0) return;
+  if (shuffleFirst) {
+    if (startIndex >= 0 && startIndex < list.length) {
+      const first = list[startIndex];
+      const rest = list.filter((_, i) => i !== startIndex);
+      playQueue = [first, ...shuffleArray(rest)];
+    } else {
+      playQueue = shuffleArray(list);
+    }
+    queueIndex = 0;
+  } else {
+    playQueue = [...list];
+    queueIndex = startIndex >= 0 ? startIndex : 0;
+  }
+  playTrackAt(queueIndex);
+}
+
+async function extractCoverArtFromBlob(blobOrFile) {
+  if (!blobOrFile) return null;
+  try {
+    const slice = blobOrFile.slice(0, 262144);
+    const buf = await slice.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if (bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return null;
+    const ver = bytes[3];
+    const tagSize = ((bytes[6] & 0x7f) << 21) | ((bytes[7] & 0x7f) << 14) | ((bytes[8] & 0x7f) << 7) | (bytes[9] & 0x7f);
+    const limit = Math.min(bytes.length, 10 + tagSize);
+    let pos = 10;
+
+    while (pos + 10 < limit) {
+      if (bytes[pos] === 0) break;
+      const frameId = String.fromCharCode(bytes[pos], bytes[pos+1], bytes[pos+2], bytes[pos+3]);
+      const frameSize = (ver === 4)
+        ? ((bytes[pos+4] & 0x7f) << 21) | ((bytes[pos+5] & 0x7f) << 14) | ((bytes[pos+6] & 0x7f) << 7) | (bytes[pos+7] & 0x7f)
+        : (bytes[pos+4] << 24) | (bytes[pos+5] << 16) | (bytes[pos+6] << 8) | bytes[pos+7];
+      if (frameSize <= 0 || pos + 10 + frameSize > limit) break;
+
+      if (frameId === "APIC") {
+        let p = pos + 10;
+        const enc = bytes[p++];
+        let mime = "";
+        while (p < pos + 10 + frameSize && bytes[p] !== 0) {
+          mime += String.fromCharCode(bytes[p++]);
+        }
+        p += 2;
+        if (enc === 1 || enc === 2) {
+          while (p + 1 < pos + 10 + frameSize && !(bytes[p] === 0 && bytes[p+1] === 0)) p += 2;
+          p += 2;
+        } else {
+          while (p < pos + 10 + frameSize && bytes[p] !== 0) p++;
+          p++;
+        }
+        const imgData = bytes.slice(p, pos + 10 + frameSize);
+        const blob = new Blob([imgData], { type: mime || "image/jpeg" });
+        return URL.createObjectURL(blob);
+      }
+      pos += 10 + frameSize;
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function playTrackAt(idx) {
+  if (idx < 0 || idx >= playQueue.length) return;
+  queueIndex = idx;
+  const track = playQueue[queueIndex];
+  currentTrackId = track.id;
+
+  document.getElementById("npTitle").textContent = track.title;
+  document.getElementById("npArtist").textContent = track.artist + (track.album ? ` — ${track.album}` : "") + (track.year ? ` (${track.year})` : "");
+  document.getElementById("npTags").textContent = [...track.styles, ...track.moods].join(" • ");
+  document.getElementById("queueInfo").textContent = `${queueIndex + 1} / ${playQueue.length}`;
+  renderTrackTable();
+
+  if (currentCoverUrl) {
+    URL.revokeObjectURL(currentCoverUrl);
+    currentCoverUrl = null;
+  }
+  const coverBox = document.getElementById("coverBox");
+  coverBox.innerHTML = "💿";
+
+  let mediaBlob = null;
+
+  if (track.sourceType === "gdrive") {
+    document.getElementById("npTags").textContent = "⏳ Chargement depuis Google Drive...";
+    try {
+      let resp = await fetch(`https://www.googleapis.com/drive/v3/files/${track.driveFileId}?alt=media`, {
+        headers: { "Authorization": `Bearer ${driveAccessToken}` }
+      });
+      if (resp.status === 401 && tokenClient) {
+        await new Promise((resolve) => {
+          const prevCb = tokenClient.callback;
+          tokenClient.callback = (tr) => {
+            if (tr && tr.access_token) driveAccessToken = tr.access_token;
+            tokenClient.callback = prevCb;
+            resolve();
+          };
+          tokenClient.requestAccessToken({ prompt: "" });
+        });
+        resp = await fetch(`https://www.googleapis.com/drive/v3/files/${track.driveFileId}?alt=media`, {
+          headers: { "Authorization": `Bearer ${driveAccessToken}` }
+        });
+      }
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      mediaBlob = await resp.blob();
+      if (currentTrackId !== track.id) return;
+
+      if (currentAudioBlobUrl) URL.revokeObjectURL(currentAudioBlobUrl);
+      currentAudioBlobUrl = URL.createObjectURL(mediaBlob);
+      audio.src = currentAudioBlobUrl;
+      document.getElementById("npTags").textContent = [...track.styles, ...track.moods].join(" • ");
+    } catch (err) {
+      document.getElementById("npTags").textContent = "⚠️ Erreur Google Drive, passage au suivant...";
+      setTimeout(playNext, 1200);
+      return;
+    }
+  } else {
+    if (!track.url && track.file) {
+      track.url = URL.createObjectURL(track.file);
+    }
+    mediaBlob = track.file;
+    audio.src = track.url;
+  }
+
+  audio.play().catch(() => {});
+  document.getElementById("btnPlayPause").textContent = "⏸";
+
+  const coverUrl = await extractCoverArtFromBlob(mediaBlob);
+  if (coverUrl && currentTrackId === track.id) {
+    currentCoverUrl = coverUrl;
+    coverBox.innerHTML = `<img src="${coverUrl}" alt="Cover">`;
+  }
+
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title,
+      artist: track.artist,
+      album: track.album || "MUSIQUE NOAH",
+      artwork: coverUrl ? [{ src: coverUrl }] : []
+    });
+  }
+}
+
+function playNext() {
+  if (playQueue.length === 0) return;
+  if (repeatMode === 2) {
+    audio.currentTime = 0;
+    audio.play();
+    return;
+  }
+  if (queueIndex + 1 < playQueue.length) {
+    playTrackAt(queueIndex + 1);
+  } else if (repeatMode === 1 || isShuffle) {
+    if (isShuffle) playQueue = shuffleArray(playQueue);
+    playTrackAt(0);
+  } else {
+    document.getElementById("btnPlayPause").textContent = "▶";
+  }
+}
+
+function playPrev() {
+  if (playQueue.length === 0) return;
+  if (audio.currentTime > 4) {
+    audio.currentTime = 0;
+    return;
+  }
+  if (queueIndex > 0) {
+    playTrackAt(queueIndex - 1);
+  } else {
+    playTrackAt(playQueue.length - 1);
+  }
+}
+
+function formatTime(sec) {
+  if (!isFinite(sec) || sec < 0) return "0:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+// Event Listeners
+document.getElementById("btnSaveClientId").onclick = () => {
+  const val = document.getElementById("clientIdInput").value.trim();
+  const fld = document.getElementById("folderNameInput").value.trim() || "MUSIQUE NOAH";
+  localStorage.setItem("noah_gdrive_client_id", val);
+  localStorage.setItem("noah_gdrive_folder", fld);
+  setStatus("Paramètres enregistrés dans ce navigateur !");
+};
+
+document.getElementById("btnConnectDrive").onclick = startGoogleDriveAuth;
+document.getElementById("btnSidebarDrive").onclick = startGoogleDriveAuth;
+
+document.getElementById("btnSelectFolder").onclick = () => document.getElementById("folderInput").click();
+document.getElementById("btnDzPick").onclick = () => document.getElementById("folderInput").click();
+document.getElementById("folderInput").onchange = e => handleFiles(e.target.files);
+
+document.getElementById("btnGlobalShuffle").onclick = () => {
+  isShuffle = true;
+  updateShuffleBtn();
+  startQueueFromList(allTracks, -1, true);
+};
+
+document.getElementById("btnPlayList").onclick = () => startQueueFromList(filteredTracks, 0, false);
+document.getElementById("btnShuffleList").onclick = () => {
+  isShuffle = true;
+  updateShuffleBtn();
+  startQueueFromList(filteredTracks, -1, true);
+};
+
+document.getElementById("artistFilter").onchange = e => {
+  selectedArtist = e.target.value;
+  applyFilters();
+};
+
+document.getElementById("searchInput").oninput = e => {
+  searchQuery = e.target.value;
+  applyFilters();
+};
+
+document.getElementById("btnPlayPause").onclick = () => {
+  if (!audio.src) {
+    if (filteredTracks.length > 0) startQueueFromList(filteredTracks, 0, isShuffle);
+    return;
+  }
+  if (audio.paused) {
+    audio.play();
+    document.getElementById("btnPlayPause").textContent = "⏸";
+  } else {
+    audio.pause();
+    document.getElementById("btnPlayPause").textContent = "▶";
+  }
+};
+
+document.getElementById("btnNext").onclick = playNext;
+document.getElementById("btnPrev").onclick = playPrev;
+
+function updateShuffleBtn() {
+  document.getElementById("btnToggleShuffle").classList.toggle("active", isShuffle);
+}
+
+document.getElementById("btnToggleShuffle").onclick = () => {
+  isShuffle = !isShuffle;
+  updateShuffleBtn();
+  if (playQueue.length > 1 && currentTrackId) {
+    const cur = playQueue[queueIndex];
+    if (isShuffle) {
+      const rest = playQueue.filter(t => t.id !== cur.id);
+      playQueue = [cur, ...shuffleArray(rest)];
+      queueIndex = 0;
+    } else {
+      const idxInFiltered = filteredTracks.findIndex(t => t.id === cur.id);
+      if (idxInFiltered >= 0) {
+        playQueue = [...filteredTracks];
+        queueIndex = idxInFiltered;
+      }
+    }
+    document.getElementById("queueInfo").textContent = `${queueIndex + 1} / ${playQueue.length}`;
+  }
+};
+
+document.getElementById("btnRepeat").onclick = () => {
+  repeatMode = (repeatMode + 1) % 3;
+  const btn = document.getElementById("btnRepeat");
+  btn.classList.toggle("active", repeatMode > 0);
+  btn.textContent = repeatMode === 2 ? "🔂" : "🔁";
+};
+
+audio.ontimeupdate = () => {
+  document.getElementById("timeCurrent").textContent = formatTime(audio.currentTime);
+  if (isFinite(audio.duration) && audio.duration > 0) {
+    document.getElementById("seekBar").value = (audio.currentTime / audio.duration) * 100;
+  }
+};
+audio.onloadedmetadata = () => {
+  document.getElementById("timeTotal").textContent = formatTime(audio.duration);
+};
+audio.onended = playNext;
+
+document.getElementById("seekBar").oninput = e => {
+  if (isFinite(audio.duration)) {
+    audio.currentTime = (e.target.value / 100) * audio.duration;
+  }
+};
+
+document.getElementById("volBar").oninput = e => {
+  audio.volume = parseFloat(e.target.value);
+};
+
+if ("mediaSession" in navigator) {
+  navigator.mediaSession.setActionHandler("play", () => { audio.play(); document.getElementById("btnPlayPause").textContent = "⏸"; });
+  navigator.mediaSession.setActionHandler("pause", () => { audio.pause(); document.getElementById("btnPlayPause").textContent = "▶"; });
+  navigator.mediaSession.setActionHandler("previoustrack", playPrev);
+  navigator.mediaSession.setActionHandler("nexttrack", playNext);
+}
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); document.getElementById("btnPlayPause").click(); }
+  else if (e.key === "n" || e.key === "N") playNext();
+  else if (e.key === "p" || e.key === "P") playPrev();
+  else if (e.key === "s" || e.key === "S") document.getElementById("btnToggleShuffle").click();
+  else if (e.code === "ArrowRight" && isFinite(audio.currentTime)) audio.currentTime += 5;
+  else if (e.code === "ArrowLeft" && isFinite(audio.currentTime)) audio.currentTime = Math.max(0, audio.currentTime - 5);
+});
+
+(function initWebPlayer() {
+  renderSidebarCounts();
+  const savedCid = localStorage.getItem("noah_gdrive_client_id") || DEFAULT_GOOGLE_CLIENT_ID;
+  const savedFld = localStorage.getItem("noah_gdrive_folder") || "MUSIQUE NOAH";
+  if (savedCid) document.getElementById("clientIdInput").value = savedCid;
+  document.getElementById("folderNameInput").value = savedFld;
+
+  if (Array.isArray(LOCAL_MANIFEST) && LOCAL_MANIFEST.length > 0) {
+    finalizeTrackList(LOCAL_MANIFEST.map(rel => buildLocalTrackObject(rel, true)));
+  }
+})();
+</script>
+</body>
+</html>
